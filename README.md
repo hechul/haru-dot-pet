@@ -7,12 +7,23 @@
 - 동작하는 프로토타입: [`prototype/index.html`](./prototype/index.html)
 - 픽셀아트 엔진: [`prototype/pixel.js`](./prototype/pixel.js)
 
+## 콘솔
+
+| 항목 | 값 |
+| --- | --- |
+| 워크스페이스 | `kari` (`112329`) |
+| 표시 이름 | 하루도트펫 |
+| `appName` | `haru-dot-pet` (비게임) |
+| 콘솔 | https://apps-in-toss.toss.im/workspace/112329/mini-app/haru-dot-pet/app-build |
+
+2026-12-10 앱 초안 생성 완료. 첫 버전(`.ait`) 등록·검토 요청은 다음 단계.
+
 ## 실행
 
 외부 의존성·빌드가 없다. 정적 서버로 열면 된다.
 
 ```bash
-cd apps/haru-dot-pet/prototype
+cd prototype
 python3 -m http.server 8000
 # http://localhost:8000
 ```

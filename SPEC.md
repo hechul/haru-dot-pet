@@ -1,7 +1,8 @@
 # 하루도트펫 — 상세 스펙 v1.0
 
-작성 2026-12-10 · 정희철 님 승인 기획(썸원 SumOne 스타일) · 프로토타입 `apps/haru-dot-pet/prototype/index.html`
+작성 2026-12-10 · 정희철 님 승인 기획(썸원 SumOne 스타일) · 프로토타입 `prototype/index.html`
 대상: 토스 미니앱 `haru-dot-pet` · 저장소 `hechul/haru-dot-pet`
+콘솔: 앱인토스 `kari` 워크스페이스 `112329` · `https://apps-in-toss.toss.im/workspace/112329/mini-app/haru-dot-pet/app-build`
 
 ---
 
@@ -165,6 +166,9 @@
 
 | 항목 | 값 |
 | --- | --- |
+| 콘솔 워크스페이스 | `kari` (`112329`) · 2026-12-10 등록 |
+| 표시 이름 | `하루도트펫` |
+| 앱 유형 | 비게임 |
 | `appName` | `haru-dot-pet` |
 | 딥링크 | `intoss://haru-dot-pet` |
 | 저장 키 | `harupet.state.v1` (JSON), `harupet.notify.v1` (`'1'`/`'0'`) |
@@ -316,7 +320,7 @@ UI 체크:
 
 ## 13. 출시 전 남은 일
 
-1. `.ait` 빌드: `Bridge`를 `@apps-in-toss/web-framework` import로 교체, `appName: 'haru-dot-pet'` 등록
+1. `.ait` 빌드: `Bridge`를 `@apps-in-toss/web-framework` import로 교체, `appName: 'haru-dot-pet'` 등록 (콘솔 앱 초안은 2026-12-10 생성 완료)
 2. 앱 아이콘·스크린샷·소개 문구(콘솔 업로드)
 3. 알림 문구·발송 시각(저녁 8시) 서버/콘솔 설정
 4. GitHub `hechul/haru-dot-pet`에 스펙·프로토타입 푸시
