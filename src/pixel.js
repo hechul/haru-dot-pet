@@ -1111,14 +1111,14 @@
 
     if (pet.sparkle) {
       for (var i = 0; i < 5; i++) {
-        var a = t / 420 + i * 1.9;
-        var sx = px + Math.sin(a) * 13;
-        var sy = groundY - 17 + Math.cos(a * 1.3) * 8;
-        ctx.globalAlpha = 0.35 + 0.55 * Math.abs(Math.sin(a * 2));
+        var a = t / 520 + i * 1.9;
+        var sx = px + Math.sin(a) * 14;
+        var sy = groundY - 19 + Math.cos(a * 1.3) * 9;
+        ctx.globalAlpha = 0.2 + 0.5 * Math.abs(Math.sin(a * 2));
         ctx.fillStyle = i % 2 ? '#FFF0B8' : '#FFFFFF';
         ctx.fillRect(Math.round(sx) * S, Math.round(sy) * S, S, S);
-        ctx.fillRect(Math.round(sx) * S, Math.round(sy - 1) * S, S, S * 3);
-        ctx.fillRect(Math.round(sx - 1) * S, Math.round(sy) * S, S * 3, S);
+        ctx.fillRect(Math.round(sx) * S, Math.round(sy - 1) * S, S, S * 2);
+        ctx.fillRect(Math.round(sx - 1) * S, Math.round(sy) * S, S * 2, S);
       }
       ctx.globalAlpha = 1;
     }
