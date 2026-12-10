@@ -96,7 +96,7 @@ function sceneState(t) {
 function spawnHearts(n) {
   for (var i = 0; i < n; i++) {
     particles.push({
-      kind: 'heart', x: 48 + (Math.random() - .5) * 20, y: 17 + Math.random() * 4,
+      kind: 'heart', x: 48 + (Math.random() - .5) * 20, y: 30 + Math.random() * 4,
       vy: -18 - Math.random() * 10, vx: (Math.random() - .5) * 8,
       life: 900 + Math.random() * 500, born: performance.now()
     });
@@ -105,7 +105,7 @@ function spawnHearts(n) {
 function spawnStars(n) {
   for (var i = 0; i < n; i++) {
     particles.push({
-      kind: 'star', x: 48 + (Math.random() - .5) * 26, y: 18 + Math.random() * 20,
+      kind: 'star', x: 48 + (Math.random() - .5) * 26, y: 31 + Math.random() * 20,
       vy: -4 - Math.random() * 12, vx: (Math.random() - .5) * 14,
       life: 1000 + Math.random() * 800, born: performance.now()
     });

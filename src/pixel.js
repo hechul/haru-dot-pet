@@ -1,5 +1,5 @@
 /* 하루도트펫 — 픽셀아트 엔진
- * 고화질 2D 픽셀아트 방(room-bg) + 펫 10종 PNG를 캔버스에 얹고,
+ * 고화질 2D 픽셀아트 방(attic-sunset) + 펫 10종 PNG를 캔버스에 얹고,
  * 시간대·기분 색감/날씨 오버레이와 소품 이펙트를 그립니다.
  * 그림 로딩 실패 시에는 같은 도트 코드로 그린 스프라이트로 대체합니다.
  */
@@ -157,7 +157,7 @@
    * 고화질 픽셀아트 (public/art)
    * ------------------------------------------------------------------ */
   var ART = {
-    room: 'art/room-bg.png',
+    room: 'art/attic-sunset.png',
     egg: 'art/pet-egg.png', blob: 'art/pet-baby.png',
     cat1: 'art/pet-cat1.png', cat2: 'art/pet-cat2.png', cat3: 'art/pet-cat3.png', cat4: 'art/pet-cat4.png',
     dog1: 'art/pet-dog1.png', dog2: 'art/pet-dog2.png', dog3: 'art/pet-dog3.png', dog4: 'art/pet-dog4.png'
@@ -850,12 +850,12 @@
     [0.16, 0.36], [0.31, 0.46], [0.48, 0.33], [0.63, 0.43], [0.80, 0.52], [0.92, 0.30],
     [0.22, 0.58], [0.42, 0.60], [0.58, 0.55], [0.74, 0.64], [0.88, 0.50]
   ];
-  // Glass bounds in the room image's 96 × 54 coordinate system.
-  const glassPanes = [
-    [35.4, 10.4, 11.2, 10.0], [49.4, 10.4, 10.7, 10.0],
-    [35.4, 22.1, 11.2, 9.6], [49.4, 22.1, 10.7, 9.6]
-  ];
-  const WINBOX = { x: 35.4, y: 10.4, w: 24.7, h: 21.3 };
+  const roomWidth = 96;
+  const roomHeight = 72;
+  // Bounds sit just within the six panes, leaving the mullions and sill exposed.
+  const glassColumns = [[29.4, 40.8], [42.3, 53.7], [55.1, 66.6]];
+  const glassRows = [[13.1, 22.9], [24.2, 33.5]];
+  const WINBOX = { x: 29.4, y: 13.1, w: 37.2, h: 20.4 };
   var TINT = {
     sunny: { color: '#FFF3D8', alpha: 0.05, warm: 0.12 },
     dawn: { color: '#FFD3B4', alpha: 0.10, warm: 0.16 },
@@ -866,7 +866,7 @@
   };
 
   function drawWeather(ctx, scene, period, t, S) {
-    var W = 96 * S, H = 54 * S;
+    var W = roomWidth * S, H = roomHeight * S;
     var ts = t / 1000;
     var look = TINT[scene] || TINT.sunny;
     var mixp = TINT[period];
@@ -898,7 +898,11 @@
 
     ctx.save();
     ctx.beginPath();
-    for (const [x, y, w, h] of glassPanes) ctx.rect(x*S, y*S, w*S, h*S);
+    for (const [left, right] of glassColumns) {
+      for (const [top, bottom] of glassRows) {
+        ctx.rect(left * S, top * S, (right - left) * S, (bottom - top) * S);
+      }
+    }
     ctx.clip();
     if (scene === 'rain' || scene === 'night' || scene === 'cloudy') {
       ctx.fillStyle = scene === 'night' ? 'rgba(30,42,78,.62)' :
@@ -986,11 +990,11 @@
   function drawDecorFx(ctx, unlocked, t, S) {
     var has = function (id) { return unlocked.indexOf(id) >= 0; };
     if (has('rug')) {
-      var rg = ctx.createRadialGradient(48 * S, 46 * S, 2, 48 * S, 46 * S, 20 * S);
+      var rg = ctx.createRadialGradient(48 * S, 61 * S, 2, 48 * S, 61 * S, 20 * S);
       rg.addColorStop(0, 'rgba(255,240,214,0.20)');
       rg.addColorStop(1, 'rgba(255,240,214,0)');
       ctx.fillStyle = rg;
-      ctx.fillRect(28 * S, 36 * S, 40 * S, 20 * S);
+      ctx.fillRect(28 * S, 51 * S, 40 * S, 20 * S);
     }
     if (has('plant')) {
       for (var i = 0; i < 3; i++) {
@@ -1003,19 +1007,19 @@
       ctx.globalAlpha = 1;
     }
     if (has('lamp')) {
-      var lg = ctx.createRadialGradient(77 * S, 26 * S, 1, 77 * S, 26 * S, 26 * S);
+      var lg = ctx.createRadialGradient(11 * S, 31 * S, 1, 11 * S, 31 * S, 26 * S);
       lg.addColorStop(0, 'rgba(255,214,140,0.34)');
       lg.addColorStop(0.5, 'rgba(255,206,130,0.14)');
       lg.addColorStop(1, 'rgba(255,206,130,0)');
       ctx.fillStyle = lg;
-      ctx.fillRect(52 * S, 4 * S, 44 * S, 44 * S);
+      ctx.fillRect(0, 8 * S, 36 * S, 48 * S);
     }
     if (has('shelf')) {
-      var sg = ctx.createRadialGradient(81 * S, 38 * S, 1, 81 * S, 38 * S, 12 * S);
+      var sg = ctx.createRadialGradient(14 * S, 41 * S, 1, 14 * S, 41 * S, 12 * S);
       sg.addColorStop(0, 'rgba(255,226,160,0.16)');
       sg.addColorStop(1, 'rgba(255,226,160,0)');
       ctx.fillStyle = sg;
-      ctx.fillRect(68 * S, 28 * S, 26 * S, 22 * S);
+      ctx.fillRect(2 * S, 28 * S, 28 * S, 26 * S);
     }
     if (has('frame')) {
       var fa = t * 0.0022;
@@ -1054,7 +1058,7 @@
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.scale = (opts && opts.scale) || 4;
-    this.W = 96; this.H = 54;
+    this.W = roomWidth; this.H = roomHeight;
     this.setScale(this.scale);
     this.cache = null; this.cacheKey = '';
     this.spriteCache = {};
@@ -1108,7 +1112,7 @@
     drawDecorFx(ctx, state.unlocked || [], t, S);
 
     var pet = state.pet || {};
-    var groundY = 48.6;
+    var groundY = 61;
     var px = pet.x == null ? 48 : pet.x;
     var jump = pet.jump || 0;
 

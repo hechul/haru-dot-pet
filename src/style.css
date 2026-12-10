@@ -241,6 +241,7 @@ body{margin:0;background:#eee6d8;color:var(--ink)}
 .picture{overflow:hidden;border-radius:19px;background:#594534;color:#fff4df}
 .roomwrap{margin:0;border-radius:0;box-shadow:none}
 .roomwrap:after{display:none}
+.roomwrap .tapzone{bottom:11%;height:44%}
 .picture-caption{padding:9px 15px;letter-spacing:-.02em;font-size:12px;font-weight:700;color:#fff4e3}
 .picture-caption span:last-child{color:#ffdeb4}
 .diary,.ritual{margin-top:22px}

@@ -62,13 +62,15 @@ try {
       };
       await page.goto(url);
       await page.getByRole('button', { name: '진화 도감 1/10' }).waitFor();
-      assert.ok(await page.evaluate(() => performance.getEntriesByType('resource')
-        .filter(entry => entry.name.includes('/art/')).length >= 11), 'room and pet art requested');
+      assert.ok(await page.evaluate(() => performance.getEntriesByName(
+        new URL('/art/attic-sunset.png', location.href).href
+      ).some(entry => entry.decodedBodySize === 1759736)), 'original room art loaded at the root');
+      assert.equal(await page.locator('#scene').evaluate(canvas => canvas.width / canvas.height), 4 / 3);
       assert.equal(await page.title(), '하루도트펫');
       assert.equal(await value('#footDays'), '1');
       assert.equal(await value('#petStatus'), '알');
       assert.equal(await value('#careLeft'), '0개 완료 · 4개 남음');
-      for (const selector of ['[data-mood="happy"]', '[data-act="water"]']) {
+      for (const selector of ['[data-mood="happy"]', ...['water', 'walk', 'rest', 'pet'].map(action => `[data-act="${action}"]`)]) {
         const box = await page.locator(selector).boundingBox();
         assert.ok(box && box.y + box.height <= 844 && box.height >= 44);
       }
@@ -156,8 +158,11 @@ try {
             }
           }
           // Only the time-varying stars / rain may move; observe the window frame separately.
-          const panes = [[35.4,10.4,11.2,10], [49.4,10.4,10.7,10],
-            [35.4,22.1,11.2,9.6], [49.4,22.1,10.7,9.6]];
+          const insideGlass = (x, y) =>
+            [[.305,.427], [.439,.561], [.573,.695]].some(([left,right]) =>
+              x+1 > left*canvas.width && x < right*canvas.width) &&
+            [[.182,.318], [.335,.465]].some(([top,bottom]) =>
+              y+1 > top*canvas.height && y < bottom*canvas.height);
           for (const sky of ['rain', 'night']) {
             const state = { scene: sky, period: 'dusk', pet: {form:'egg'} };
             room.draw(state, 0);
@@ -168,7 +173,7 @@ try {
             for (let i = 0; i < before.length; i += 4) {
               if (before[i] === after[i] && before[i+1] === after[i+1] && before[i+2] === after[i+2]) continue;
               const x = (i/4) % canvas.width, y = Math.floor(i/4/canvas.width);
-              if (!panes.some(([l,t,w,h]) => x+1>l && x<l+w && y+1>t && y<t+h)) throw Error('Motion outside glass: ' + sky);
+              if (!insideGlass(x, y)) throw Error('Motion outside glass: ' + sky);
               changed++;
             }
             if (changed < 5) throw Error('Missing glass animation: ' + sky);
