@@ -30,7 +30,7 @@ export function createStore(storage, readTimeout = 4000) {
     async load() {
       const [raw, notify] = await Promise.all([read(stateKey), read(notifyKey)]);
       let state;
-      try { state = restore(raw); } catch { state = fresh(); }
+      try { state = restore(raw); } catch { writable.delete(stateKey); state = fresh(); }
       state.notify = notify !== '0';
       return state;
     },

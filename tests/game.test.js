@@ -113,3 +113,16 @@ test('stalled initial read allows play without clobbering late state', async () 
   assert.equal(state.xp, 8);
   assert.deepEqual(written, ['harupet.notify.v1']);
 });
+test('legacy journal restores collection, selected pet, name and daily care together', async () => {
+  const legacy = { ...fresh(date), xp: 80, name: '별콩', form: 'dog3', route: 'dog',
+    unlocked: ['egg', 'blob', 'dog3'], done: { water: true, rest: true }, mood: 'soso', moodDate: date };
+  const store = createStore({ getItem: key => key.includes('state') ? JSON.stringify(legacy) : null });
+  const restored = await store.load();
+  assert.equal(restored.name, '별콩');
+  assert.equal(restored.form, 'dog3');
+  assert.equal(restored.xp, 80);
+  assert.equal(restored.notify, true);
+  assert.deepEqual(restored.done, legacy.done);
+  assert.equal(recordMood(restored, 'happy', date), false);
+  assert.ok(restored.unlocked.includes('cat2'));
+});

@@ -61,28 +61,35 @@ try {
           })));
       };
       await page.goto(url);
-      await page.getByText('📖 진화 도감 1/10', { exact: true }).waitFor();
+      await page.getByRole('button', { name: '진화 도감 1/10' }).waitFor();
       assert.ok(await page.evaluate(() => performance.getEntriesByType('resource')
         .filter(entry => entry.name.includes('/art/')).length >= 11), 'room and pet art requested');
       assert.equal(await page.title(), '하루도트펫');
-      assert.equal(await value('#hudDay'), 'D+1');
-      assert.equal(await value('#hudLv'), 'Lv.1');
-      assert.equal(await value('#decorChip'), '소품 0/6');
+      assert.equal(await value('#footDays'), '1');
+      assert.equal(await value('#petStatus'), '알');
+      assert.equal(await value('#careLeft'), '0개 완료 · 4개 남음');
+      for (const selector of ['[data-mood="happy"]', '[data-act="water"]']) {
+        const box = await page.locator(selector).boundingBox();
+        assert.ok(box && box.y + box.height <= 844 && box.height >= 44);
+      }
+      if (width === 390 && !mocked && process.env.REVIEW_PNG) {
+        await page.screenshot({ path: process.env.REVIEW_PNG });
+      }
       await layout();
       const frame = () => page.locator('#scene').evaluate(c => c.toDataURL());
       const first = await frame();
       await page.waitForTimeout(380);
       if (width === 320) assert.equal(await frame(), first);
-      else assert.notEqual(await frame(), first);
+      else await page.waitForFunction(initial => document.querySelector('#scene').toDataURL() !== initial, first, { timeout: 4100 });
       await click('[data-mood="happy"]');
-      assert.equal(await value('#xpNeed'), '6 XP');
+      assert.equal(await value('#xpNeed'), '6 XP 남음');
       assert.equal(await page.locator('[data-mood="happy"]').getAttribute('aria-pressed'), 'true');
       await click('[data-act="water"]');
       await page.getByRole('dialog', { name: '아기 몽글이' }).waitFor();
       await close();
       assert.ok(await page.locator('[data-act="water"]').isDisabled());
       await click('[data-act="walk"]');
-      assert.equal(await value('#decorChip'), '소품 1/6');
+      assert.equal(await value('#careLeft'), '2개 완료 · 2개 남음');
       await click('[data-act="rest"]');
       await page.getByRole('dialog', { name: '어떤 친구로 자라 볼까?' }).waitFor();
       await click('[data-route="cat"]');
@@ -120,7 +127,7 @@ try {
         assert.ok(sent.endsWith('https://example.invalid/test-link'));
         assert.equal(data.get('harupet.notify.v1'), '0');
         await page.reload();
-        await page.getByText('📖 진화 도감 4/10', { exact: true }).waitFor();
+        await page.getByRole('button', { name: '진화 도감 4/10' }).waitFor();
         assert.equal(await value('#footName'), '하루');
         assert.equal(state().form, 'dog1');
         await click('#btnSettings');
@@ -128,16 +135,18 @@ try {
         await close();
         data.set('harupet.state.v1', JSON.stringify({ ...state(), xp: 234, form: 'cat3' }));
         await page.reload();
-        await page.getByText('소품 4/6', { exact: true }).waitFor();
+        await page.getByText('별빛냥', { exact: true }).waitFor();
         await click('#btnDex');
         assert.equal(await page.locator('.dex.cur').getAttribute('data-form'), 'cat3');
         await close();
         await page.locator('#tapzone').press('Enter');
         await page.waitForFunction(() => document.querySelector('[data-act="pet"]').classList.contains('done'));
         assert.equal(state().pets, 1);
+        assert.ok(await page.locator('#bubble.show').isVisible());
         const variants = await page.evaluate(async () => {
           const { Pixel } = await import('/src/pixel.js');
           const canvas = document.createElement('canvas');
+          canvas.getContext('2d', { willReadFrequently: true });
           const room = new Pixel.Scene(canvas, { scale: 1 });
           const images = new Set();
           for (const hour of [6, 12, 17, 22]) {
@@ -145,6 +154,24 @@ try {
               room.draw({ scene: Pixel.sceneForMood(mood, hour), period: Pixel.sceneForMood(null, hour) }, 0);
               images.add(canvas.toDataURL());
             }
+          }
+          // Only the time-varying stars / rain may move; observe the window frame separately.
+          const panes = [[35.4,10.4,11.2,10], [49.4,10.4,10.7,10],
+            [35.4,22.1,11.2,9.6], [49.4,22.1,10.7,9.6]];
+          for (const sky of ['rain', 'night']) {
+            const state = { scene: sky, period: 'dusk', pet: {form:'egg'} };
+            room.draw(state, 0);
+            const before = room.ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            room.draw(state, 850);
+            const after = room.ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let changed = 0;
+            for (let i = 0; i < before.length; i += 4) {
+              if (before[i] === after[i] && before[i+1] === after[i+1] && before[i+2] === after[i+2]) continue;
+              const x = (i/4) % canvas.width, y = Math.floor(i/4/canvas.width);
+              if (!panes.some(([l,t,w,h]) => x+1>l && x<l+w && y+1>t && y<t+h)) throw Error('Motion outside glass: ' + sky);
+              changed++;
+            }
+            if (changed < 5) throw Error('Missing glass animation: ' + sky);
           }
           return images.size;
         });

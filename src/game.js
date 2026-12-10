@@ -85,7 +85,7 @@ function sceneState(t) {
   var hour = new Date().getHours();
   return {
     period: Pixel.sceneForMood(null, hour),
-    scene: Pixel.sceneForMood(S.mood, hour),
+    scene: S.mood ? Pixel.sceneForMood(S.mood, hour) : 'dusk',
     unlocked: S.decor,
     lampOn: S.decor.indexOf('lamp') >= 0,
     pet: petState(t)
@@ -145,7 +145,7 @@ function loop(t) {
   if (!scene) return;
   if (reducedMotion.matches) {
     const state = sceneState(t);
-    state.pet = { form: S.form, x: 48, eyes: 'open' };
+    state.pet = { form: S.form, x: 48, eyes: t < anim.patUntil ? 'happy' : 'open', pat: t < anim.patUntil };
     scene.draw(state, 0);
     particles.length = 0;
   } else {
@@ -157,21 +157,18 @@ function loop(t) {
 
 /* ---------------- UI 갱신 ---------------- */
 function render() {
-  $('#hudDay').textContent = 'D+' + dayNo();
-  $('#hudLv').textContent = 'Lv.' + level();
-  $('#affBar').style.width = Math.max(0, Math.min(100, S.aff)) + '%';
-  $('#affNum').textContent = Math.round(S.aff) + '%';
+  $('#todayDate').textContent = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
   $('#footName').textContent = S.name;
   $('#footDays').textContent = dayNo();
-  $('#decorChip').textContent = '소품 ' + S.decor.length + '/' + DECOR.length;
+  $('#petStatus').textContent = FORMS[S.form].name;
+  $('#moodBadge').textContent = '방 분위기 · ' + ({happy:'햇살',soso:'구름',tired:'별밤',angry:'빗소리'}[S.mood] || '노을');
+  $('#moodPrompt').textContent = S.mood ? '기분 기록 완료' : '기분 고르기';
   updateXpBar();
-  var md = S.mood ? MOODS[S.mood] : null;
-  $('#moodBadge').textContent = md ? md.badge : '🌤️ 오늘은 어떤 하루?';
 
   document.querySelectorAll('.mood').forEach(function (b) {
     var on = S.mood === b.getAttribute('data-mood');
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    b.querySelector('.tick').textContent = on ? '✓ 기록됨' : '';
+    b.querySelector('.tick').textContent = on ? '✓' : '';
   });
 
   var left = 0;
@@ -188,16 +185,16 @@ function render() {
     else if (mark) mark.remove();
     if (!done) left++;
   });
-  $('#careLeft').textContent = left > 0 ? left + '개 남았어요' : '오늘 돌보기 완료!';
-  $('#btnDex').textContent = '📖 진화 도감 ' + unlockedCount() + '/' + Object.keys(FORMS).length;
+  $('#careLeft').textContent = left > 0 ? (4 - left) + '개 완료 · ' + left + '개 남음' : '오늘 돌보기 완료!';
+  $('#btnDex').textContent = '진화 도감  ' + unlockedCount() + '/' + Object.keys(FORMS).length;
 }
 function unlockedCount() { return S.unlocked.length; }
 
 function updateXpBar() {
   const { target, percent, remaining } = progress(S.xp, S.route);
-  $('#xpLabel').textContent = target ? '다음 진화 · ' + target : '최종 진화 완료';
+  $('#xpLabel').textContent = target ? target + '까지' : '최종 진화 완료';
   $('#xpFill').style.width = percent + '%';
-  $('#xpNeed').textContent = target ? remaining + ' XP' : '👑';
+  $('#xpNeed').textContent = target ? remaining + ' XP 남음' : '👑';
 }
 function unlock(id) {
   if (S.unlocked.indexOf(id) < 0) S.unlocked.push(id);
@@ -227,7 +224,6 @@ var REACT = {
 };
 function rand(a) { return a[Math.floor(Math.random() * a.length)]; }
 
-function hideHint() { var h = $('#hint'); if (h) h.style.opacity = '0'; }
 
 
 function doAct(key) {
@@ -243,7 +239,6 @@ function doAct(key) {
     anim.jumpUntil = anim.jumpStart + 700;
   }
   spawnHearts(key === 'walk' ? 5 : 3);
-  hideHint();
   checkUnlocks();
   bubble(rand(REACT[key]), 1800);
   save(); render();
@@ -432,6 +427,7 @@ function openSettings() {
       '<button class="switch" id="notifySwitch" aria-label="매일 돌보기 알림" role="switch" aria-checked="' + (S.notify ? 'true' : 'false') + '"><i></i></button></div>' +
     '<div class="setrow"><div><div class="t">함께한 기록</div><div class="d">' + dayNo() + '일 · 연속 ' + S.streak + '일 · 쓰다듬기 ' + S.pets + '회</div></div>' +
       '<span style="font-size:20px">🐾</span></div>' +
+    '<div class="setrow"><div class="t">성장 기록</div><span>Lv.' + level() + ' · 애정도 ' + Math.round(S.aff) + '% · 소품 ' + S.decor.length + '/6</span></div>' +
     '<div class="setrow"><div><div class="t">데이터</div><div class="d">기록은 기기에만 저장돼요</div></div>' +
       '<button class="btn ghost" style="height:38px;padding:0 12px;font-size:12px" id="resetBtn">처음부터</button></div>' +
     '<p class="dexnote" style="margin-top:14px">하루도트펫 v1.0 · 토스 미니앱</p>',
@@ -509,7 +505,7 @@ async function share() {
 function bind() {
   document.getElementById('tapzone').addEventListener('click', function () {
     doAct('pet');
-    $('#hint').style.opacity = '0';
+
   });
   document.querySelectorAll('.mood').forEach(function (b) {
     b.addEventListener('click', function () { pickMood(b.getAttribute('data-mood')); });
@@ -547,7 +543,6 @@ export async function boot() {
   app.inert = false;
   requestAnimationFrame(loop);
   setInterval(normaliseDay, 1000);
-  if (!S.mood) bubble('안녕! 나는 ' + S.name + '. 오늘 기분을 알려 줘 🐾', 3200);
-  setTimeout(hideHint, 9000);
+
   if (S.xp >= 30 && !S.route) runRouteChoice();
 }

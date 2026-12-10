@@ -111,7 +111,9 @@
         var run = 1;
         while (x + run < this.w && this.d[y * this.w + x + run] === c) run++;
         ctx.fillStyle = c;
-        ctx.fillRect(ox + x * scale, oy + y * scale, run * scale, scale);
+        const left = Math.round(ox + x * scale), top = Math.round(oy + y * scale);
+        ctx.fillRect(left, top, Math.round(ox + (x + run) * scale) - left,
+          Math.round(oy + (y + 1) * scale) - top);
         x += run;
       }
     }
@@ -317,6 +319,19 @@
     if (st >= 3) drawCollar(s, k, CX, hy + headH - 2, form);
     if (st === 4) drawCrown(s, k, CX, hy);
 
+    if (form === 'cat3') {
+      for (const side of [-1, 1]) {
+        const x = CX + side * 10, y = hy - 5 - (opts.ear || 0);
+        s.rect(x, y - 2, 1, 5, '#ffd573');
+        star(s, x, y, '#ffe6a0', opts.twinkle);
+      }
+    }
+    if (form === 'dog3') {
+      const y = ground - 9 + (opts.tail || 0);
+      s.ellipse(CX + 13, y, 4, 3, '#cedbed');
+      s.ellipse(CX + 15, y - 2, 3, 3, '#fff9eb');
+      s.ellipse(CX + 12, y - 2, 2, 2, '#ffffff');
+    }
     s.outline(k.line);
     return s;
   }
@@ -462,6 +477,18 @@
     s.set(cx - 3, cy - 2, k.spot); s.set(cx - 2, cy - 1, k.spot);
     s.set(cx + 3, cy + 2, k.spot); s.set(cx + 4, cy + 3, k.spot);
     s.set(cx + 2, cy - 4, k.spot); s.set(cx - 1, cy + 4, k.spot);
+    // A seedling and soft wings give the shell a face even before hatching.
+    s.rect(cx, cy-12, 2, 4, '#78925e');
+    s.ellipse(cx+3, cy-13, 3, 1.5, '#b5c87c');
+    s.ellipse(cx-2, cy-12, 2, 1.3, '#94af74');
+    s.ellipse(cx-7, cy+4, 2.5, 2, '#fff6d9');
+    s.ellipse(cx+7, cy+4, 2.5, 2, '#fff6d9');
+    const eyeHeight = opts.eyes === 'blink' || opts.eyes === 'happy' ? 1 : 3;
+    s.rect(cx-4, cy, 2, eyeHeight, k.eye);
+    s.rect(cx+3, cy, 2, eyeHeight, k.eye);
+    s.rect(cx-1, cy+3, 2, 1, '#aa6d53');
+    s.rect(cx-6, cy+3, 2, 1, '#edaa97');
+    s.rect(cx+5, cy+3, 2, 1, '#edaa97');
     if (opts.crack) {
       s.set(cx - 1, cy - 5, '#C2AE8C'); s.set(cx - 2, cy - 4, '#C2AE8C');
       s.set(cx - 2, cy - 3, '#C2AE8C'); s.set(cx - 3, cy - 2, '#C2AE8C');
@@ -823,7 +850,12 @@
     [0.16, 0.36], [0.31, 0.46], [0.48, 0.33], [0.63, 0.43], [0.80, 0.52], [0.92, 0.30],
     [0.22, 0.58], [0.42, 0.60], [0.58, 0.55], [0.74, 0.64], [0.88, 0.50]
   ];
-  var WINBOX = { x: 32.4, y: 4.4, w: 31.6, h: 29.4 };
+  // Glass bounds in the room image's 96 × 54 coordinate system.
+  const glassPanes = [
+    [35.4, 10.4, 11.2, 10.0], [49.4, 10.4, 10.7, 10.0],
+    [35.4, 22.1, 11.2, 9.6], [49.4, 22.1, 10.7, 9.6]
+  ];
+  const WINBOX = { x: 35.4, y: 10.4, w: 24.7, h: 21.3 };
   var TINT = {
     sunny: { color: '#FFF3D8', alpha: 0.05, warm: 0.12 },
     dawn: { color: '#FFD3B4', alpha: 0.10, warm: 0.16 },
@@ -864,6 +896,15 @@
       ctx.restore();
     }
 
+    ctx.save();
+    ctx.beginPath();
+    for (const [x, y, w, h] of glassPanes) ctx.rect(x*S, y*S, w*S, h*S);
+    ctx.clip();
+    if (scene === 'rain' || scene === 'night' || scene === 'cloudy') {
+      ctx.fillStyle = scene === 'night' ? 'rgba(30,42,78,.62)' :
+        scene === 'rain' ? 'rgba(72,100,122,.48)' : 'rgba(191,200,196,.38)';
+      ctx.fillRect(0, 0, W, H);
+    }
     var wx = WINBOX.x * S, wy = WINBOX.y * S, ww = WINBOX.w * S, wh = WINBOX.h * S;
     if (scene === 'night') {
       ctx.save();
@@ -938,6 +979,7 @@
       }
       ctx.globalAlpha = 1;
     }
+    ctx.restore();
   }
 
   /* 해금 소품: 방 안 이펙트/배지 */
@@ -1008,26 +1050,6 @@
     }
   }
 
-  /* 고화질 펫 이미지: 숨쉬기·점프·쓰다듬기 연출 */
-  var PET_BASE = 27;
-  function drawPetArt(ctx, img, pet, t, S) {
-    var groundY = 48.6;
-    var px = pet.x == null ? 48 : pet.x;
-    var jump = pet.jump || 0;
-    var bob = pet.bob ? 0.45 : 0;
-    var breath = 1 + 0.013 * Math.sin(t / 620);
-    var sx = 1 / breath, sy = breath;
-    if (pet.pat) { sx *= 1.05; sy *= 0.95; }
-    var w = PET_BASE * sx, h = PET_BASE * sy;
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.globalAlpha = pet.alpha == null ? 1 : pet.alpha;
-    ctx.drawImage(img, (px - w / 2) * S, (groundY - h - jump - bob) * S, w * S, h * S);
-    ctx.restore();
-    return groundY;
-  }
-
   function Scene(canvas, opts) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -1096,19 +1118,12 @@
     ctx.ellipse(px * S, (groundY + 0.4) * S, sw * S, 1.9 * S, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    var img = artImage(pet.form || 'blob');
-    if (img) {
-      drawPetArt(ctx, img, pet, t, S);
-    } else {
-      var sprite = this.sprite(pet.form || 'blob', {
-        eyes: pet.eyes || 'open', tail: pet.tail || 0, bob: pet.bob || 0,
-        pat: pet.pat, twinkle: pet.twinkle, crack: pet.crack,
-        tilt: pet.tilt, tongue: pet.tongue, ear: pet.ear || 0, walk: pet.walk || 0
-      });
-      sprite.paint(ctx, Math.round((px - 20) * S), Math.round((groundY - 37 - (pet.bob ? 0.45 : 0) - jump) * S), S,
-        pet.alpha == null ? 1 : pet.alpha);
-    }
-
+    const sprite = this.sprite(pet.form || 'egg', pet);
+    const pixelSize = S * 0.83;
+    const hover = pet.form === 'dog3' ? Math.sin(t / 560) * 0.8 : 0;
+    const offset = (pet.bob ? 0.48 : 0) + jump + hover;
+    sprite.paint(ctx, Math.round(px * S - 20 * pixelSize),
+      Math.round((groundY - offset) * S - 37 * pixelSize), pixelSize);
     if (pet.sparkle) {
       for (var i = 0; i < 5; i++) {
         var a = t / 520 + i * 1.9;

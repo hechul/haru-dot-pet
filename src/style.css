@@ -224,3 +224,57 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
 .share-text { width: 100%; min-height: 6em; }
 :focus-visible { outline: 3px solid var(--teal-deep); outline-offset: 2px; }
+/* 다락방 일기 */
+:root{--ink:#382e29;--sub:#695c52;--weak:#756556;--paper:#fffcf6;--teal:#57735b;--teal-deep:#395841;--teal-soft:#e6ecde;--line:#dfd3bf}
+body{margin:0;background:#eee6d8;color:var(--ink)}
+.app{width:100%;max-width:460px;min-height:100svh;margin:auto;background:#fff9ee;padding:calc(12px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
+.mast,.dateline,.picture-caption,.section-title,.growth>div:first-child,.links{display:flex;align-items:center;justify-content:space-between}
+.mast{border-bottom:1px solid #d8c9b6;padding-bottom:6px}
+.wordmark{display:flex;align-items:center;gap:7px;font-size:16px;letter-spacing:-.065em;font-weight:850}
+.wordmark i{font:normal 25px serif;color:#9b5842}
+.mast button,.links button{color:#695241;min-height:44px;font-size:13px;font-weight:700}
+.mast button{min-width:44px}
+.room-page{padding-top:18px}
+.dateline{color:#755e4b;justify-content:flex-start;gap:12px;font-size:12px;font-weight:600}
+.dateline span{border-left:1px solid #cfbfa7;padding-left:12px}
+.room-page h1{font-family:'Noto Serif CJK KR','AppleMyungjo',serif;font-size:clamp(29px,8.7vw,38px);letter-spacing:-.085em;margin:4px 0 13px;line-height:1.25}
+.picture{overflow:hidden;border-radius:19px;background:#594534;color:#fff4df}
+.roomwrap{margin:0;border-radius:0;box-shadow:none}
+.roomwrap:after{display:none}
+.picture-caption{padding:9px 15px;letter-spacing:-.02em;font-size:12px;font-weight:700;color:#fff4e3}
+.picture-caption span:last-child{color:#ffdeb4}
+.diary,.ritual{margin-top:22px}
+.section-title{margin:0 0 10px}
+.section-title h2{font-size:19px;letter-spacing:-.065em;margin:0}
+.section-title>span{font-size:12px;color:#6a6052;font-weight:650}
+.moods{gap:5px}
+.mood{position:relative;min-width:0;border-radius:12px;background:#faf0de;box-shadow:none;border:1px solid #e4d7c2;color:#584839;font-size:12px;font-weight:720;padding:9px 1px;gap:6px}
+.mood .tick{position:absolute;right:5px;top:5px;color:#395c41}
+.face{--mask:#f9c367;--edge:#bc8c45;position:relative;display:block;width:31px;height:28px;background:var(--mask);border-radius:46% 48% 43% 43%;box-shadow:0 2px var(--edge),inset -2px -2px #0000000f}
+.face i,.face i:after{position:absolute;background:#523f32;top:10px;left:8px;width:3px;height:4px;border-radius:2px;content:''}
+.face i:after{top:0;left:12px}
+.face b{position:absolute;top:15px;left:11px;width:10px;height:6px;border:solid #684434;border-width:0 0 2px;border-radius:0 0 8px 8px}
+.face.soso{--mask:#c2cea8;--edge:#859376}
+.face.soso b,.face.tired b{height:2px;top:18px;width:7px;left:12px}
+.face.tired{--mask:#d1c1d5;--edge:#a393ac}
+.face.tired i,.face.tired i:after{width:5px;height:2px}
+.face.angry{--mask:#edac90;--edge:#bc816b}
+.face.angry b{transform:rotate(180deg);top:18px;height:4px}
+.care{grid-template-columns:1fr 1fr;gap:7px}
+.act{min-height:49px;flex-direction:row;justify-content:flex-start;gap:9px;border-radius:13px;padding:7px 10px;background:#fffdf7;border:1px solid #ded4c2;box-shadow:none;color:#433a30;font-weight:750;font-size:14px}
+.token{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#eaf0e1;font-size:17px;color:#744532}
+.act:nth-child(3) .token,.act:nth-child(4) .token{background:#f6e7d7}
+.act small{margin-left:auto;color:#746353}
+.act.done small{visibility:hidden}
+.act.done:after{content:'✓';margin-left:auto;color:#4b654c}
+.act .doneMark{display:none}
+.growth{margin-top:14px;padding:12px 14px;border-radius:11px;background:#e9edde;font-size:12px;font-weight:650;color:#475c43}
+.growth .xptrack{height:5px;background:#c9d3bc;border-radius:4px;margin-top:8px;overflow:hidden}
+.growth .xptrack i{display:block;height:100%;background:#708965}
+.links{margin-top:12px;border-top:1px solid #dfd4c2}
+.links button{padding:0 4px}
+.bubble{left:50%;top:12%;max-width:86%;white-space:normal}
+.xbtn,.switch{min-height:44px;min-width:44px}
+.switch i{top:50%;margin-top:-12px}
+.sheet{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+@media(max-width:355px){.app{padding-left:12px;padding-right:12px}.act{font-size:13px}.room-page h1{font-size:29px}}

@@ -108,6 +108,11 @@ export function restore(raw) {
   for (const key of Object.keys(xpGain)) {
     if (data.done?.[key] === true) state.done[key] = true;
   }
+  if (Array.isArray(data.unlocked)) {
+    for (const id of data.unlocked) {
+      if (Object.hasOwn(Pixel.FORMS, id) && !state.unlocked.includes(id)) state.unlocked.push(id);
+    }
+  }
   unlockRewards(state);
   if (state.unlocked.includes(data.form)) state.form = data.form;
   return state;
