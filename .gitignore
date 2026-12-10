@@ -2,3 +2,5 @@
 node_modules/
 .ait
 *.log
+/dist/
+*.ait
