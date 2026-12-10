@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하루도트펫</title>
+<style>
+  :root{
+    --bg:#FFF6E9; --bg2:#F8E7D2; --paper:#FFFDF8; --paper2:#FFF8EE;
+    --ink:#2F2A26; --sub:#8C7F73; --weak:#B9AB9D; --line:#F1E3D2;
+    --teal:#2E8176; --teal-deep:#22655C; --teal-soft:#E4F2ED;
+    --pink:#EF8D8D; --pink-soft:#FDE8E4; --gold:#EFC15A; --navy:#2A3340;
+    --shadow:0 10px 26px rgba(126,92,55,.10);
+    --shadow-soft:0 4px 14px rgba(126,92,55,.07);
+    --r-lg:26px; --r-md:18px; --r-sm:12px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(circle at 18% 8%, #FFFDF6 0%, rgba(255,253,246,0) 42%),
+      radial-gradient(circle at 88% 4%, #FDEBD8 0%, rgba(253,235,216,0) 38%),
+      linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+    min-height:100vh; color:var(--ink);
+    font-family:'Pretendard','Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+    letter-spacing:-.02em; overflow-x:hidden;
+  }
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .app{max-width:430px;margin:0 auto;padding:14px 14px calc(22px + env(safe-area-inset-bottom));}
+
+  /* 상단 */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 12px}
+  .brand{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px;letter-spacing:-.03em}
+  .brand .dot{width:9px;height:9px;border-radius:3px;background:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+  .brand small{font-weight:600;color:var(--weak);font-size:11px;letter-spacing:0}
+  .iconbtn{width:36px;height:36px;border-radius:14px;display:grid;place-items:center;
+    background:rgba(255,255,255,.7);border:1px solid var(--line);box-shadow:var(--shadow-soft);font-size:17px;position:relative}
+  .iconbtn:active{transform:scale(.94)}
+  .iconbtn .on{position:absolute;top:7px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--teal)}
+
+  /* 펫 카드 */
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden}
+  .hud{display:flex;align-items:center;gap:8px;padding:13px 15px 11px}
+  .day{font-size:12px;font-weight:800;color:var(--teal-deep);background:var(--teal-soft);
+    padding:5px 9px;border-radius:9px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .lv{font-size:12px;font-weight:700;color:var(--sub);background:#F7EFE3;padding:5px 9px;border-radius:9px}
+  .hud .spacer{flex:1}
+  .aff{display:flex;align-items:center;gap:6px;min-width:104px}
+  .aff .heart{font-size:13px;line-height:1}
+  .aff .bar{flex:1;height:8px;border-radius:99px;background:#F6E3DC;overflow:hidden;position:relative}
+  .aff .bar i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,#F6B0A6,#EF8D8D);transition:width .5s cubic-bezier(.3,1.4,.5,1)}
+  .aff .num{font-size:11px;font-weight:800;color:var(--pink);font-variant-numeric:tabular-nums;min-width:26px;text-align:right}
+
+  .roomwrap{position:relative;margin:0 10px;border-radius:20px;overflow:hidden;background:#F7E8D4;
+    box-shadow:inset 0 0 0 1px rgba(180,140,100,.16), inset 0 2px 10px rgba(150,110,70,.10)}
+  .roomwrap canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+  .roomwrap::after{content:"";position:absolute;inset:0;pointer-events:none;
+    box-shadow:inset 0 0 26px rgba(120,80,40,.10);border-radius:20px}
+  .tapzone{position:absolute;left:50%;bottom:4%;width:58%;height:66%;transform:translateX(-50%);
+    border-radius:22px;cursor:pointer}
+  .bubble{position:absolute;left:64%;top:13%;transform:translate(-50%,6px) scale(.9);
+    background:#FFFDF8;border:1px solid #EADBC8;border-radius:14px;padding:7px 11px;
+    font-size:12px;font-weight:700;color:#5B4E43;box-shadow:0 6px 14px rgba(120,85,50,.14);
+    opacity:0;pointer-events:none;transition:opacity .22s,transform .26s cubic-bezier(.2,1.5,.4,1);
+    max-width:70%;text-align:center;line-height:1.4;white-space:normal;word-break:keep-all;z-index:3}
+  .bubble::after{content:"";position:absolute;left:50%;bottom:-5px;width:9px;height:9px;
+    background:#FFFDF8;border-right:1px solid #EADBC8;border-bottom:1px solid #EADBC8;
+    transform:translateX(-50%) rotate(45deg);border-bottom-right-radius:2px}
+  .bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
+  .moodbadge{position:absolute;left:10px;top:10px;z-index:2;display:flex;align-items:center;gap:5px;
+    background:rgba(255,253,248,.9);backdrop-filter:blur(4px);border:1px solid rgba(234,219,200,.9);
+    border-radius:11px;padding:4px 8px;font-size:11px;font-weight:800;color:#6A5B4E;
+    box-shadow:0 3px 8px rgba(120,85,50,.08)}
+  .decorchip{position:absolute;right:10px;top:10px;z-index:2;background:rgba(255,253,248,.9);
+    border:1px solid rgba(234,219,200,.9);border-radius:11px;padding:4px 8px;font-size:11px;
+    font-weight:800;color:#8A7A6A;box-shadow:0 3px 8px rgba(120,85,50,.08)}
+  .hint{position:absolute;left:10px;bottom:9px;font-size:10.5px;font-weight:800;
+    color:#7A6450;background:rgba(255,250,240,.82);border:1px solid rgba(226,205,180,.9);
+    padding:4px 10px;border-radius:99px;pointer-events:none;transition:opacity .5s;white-space:nowrap}
+  .roomfoot{display:flex;align-items:center;gap:5px;padding:10px 16px 13px;font-size:12px;color:var(--sub);font-weight:600}
+  .roomfoot b{color:var(--ink);font-weight:800}
+  .roomfoot .dotsep{color:var(--weak)}
+  .roomfoot .moodtext{font-weight:700;color:#7A6450;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .xpstrip{display:flex;align-items:center;gap:8px;padding:0 16px 14px;font-size:11px;font-weight:800;color:var(--sub)}
+  .xpstrip .xplabel{white-space:nowrap;color:#7A6450}
+  .xpstrip .xptrack{flex:1;height:6px;border-radius:99px;background:#F3E7D8;overflow:hidden}
+  .xpstrip .xptrack i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,#8FCFC2,#2E8176);transition:width .5s cubic-bezier(.3,1.4,.5,1)}
+  .xpstrip b{color:var(--teal-deep);font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+
+  /* 오늘 기분 */
+  .section{margin-top:16px}
+  .shead{display:flex;align-items:baseline;justify-content:space-between;padding:0 6px 9px}
+  .shead h2{margin:0;font-size:15px;font-weight:800;letter-spacing:-.03em}
+  .shead span{font-size:11.5px;color:var(--weak);font-weight:600}
+  .moods{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .mood{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);
+    padding:10px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:5px;
+    box-shadow:var(--shadow-soft);transition:transform .18s,border-color .2s,background .2s}
+  .mood .emo{font-size:23px;line-height:1;filter:saturate(.95)}
+  .mood .lab{font-size:11.5px;font-weight:800;color:var(--sub)}
+  .mood:active{transform:scale(.95)}
+  .mood[aria-pressed="true"]{background:var(--teal-soft);border-color:#B7DCD2;box-shadow:0 0 0 2px rgba(46,129,118,.12)}
+  .mood[aria-pressed="true"] .lab{color:var(--teal-deep)}
+  .mood .tick{font-size:10px;color:var(--teal);height:10px;line-height:1}
+
+  /* 돌보기 */
+  .care{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .act{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);
+    padding:11px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;
+    box-shadow:var(--shadow-soft);transition:transform .16s,background .2s,border-color .2s}
+  .act .emo{font-size:22px;line-height:1.1}
+  .act .lab{font-size:11.5px;font-weight:800}
+  .act .xp{font-size:10px;font-weight:800;color:var(--teal);background:var(--teal-soft);
+    padding:1px 6px;border-radius:99px}
+  .act:active{transform:scale(.94)}
+  .act[disabled]{opacity:.62}
+  .act[disabled] .xp{background:#F3EADF;color:#A99A8A}
+  .act.done{border-color:#CDE7DE;background:#F5FBF8}
+  .act .doneMark{position:absolute;top:6px;right:7px;font-size:10px;color:var(--teal);font-weight:900}
+
+  /* 버튼 */
+  .actions{display:grid;grid-template-columns:1.5fr 1fr;gap:9px;margin-top:16px}
+  .btn{height:52px;border-radius:16px;font-weight:800;font-size:14px;display:flex;align-items:center;
+    justify-content:center;gap:6px;letter-spacing:-.03em;transition:transform .16s,box-shadow .2s}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--teal);color:#fff;box-shadow:0 8px 18px rgba(46,129,118,.28)}
+  .btn.ghost{background:rgba(255,255,255,.75);color:var(--teal-deep);border:1px solid #D7EBE4}
+  .btn[disabled]{opacity:.5}
+
+  .foot{margin-top:18px;text-align:center;font-size:11px;color:var(--weak);line-height:1.6;font-weight:600}
+  .foot b{color:#8A7A6A}
+
+  /* 모달 */
+  .modal{position:fixed;inset:0;z-index:50;display:none;align-items:flex-end;justify-content:center}
+  .modal.open{display:flex}
+  .modal .dim{position:absolute;inset:0;background:rgba(48,36,28,.42);backdrop-filter:blur(2px);
+    opacity:0;transition:opacity .25s}
+  .modal.open .dim{opacity:1}
+  .sheet{position:relative;width:100%;max-width:430px;max-height:92vh;overflow:auto;
+    background:var(--paper);border-radius:26px 26px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));
+    box-shadow:0 -12px 40px rgba(80,55,35,.22);transform:translateY(18px);opacity:.6;
+    transition:transform .28s cubic-bezier(.2,1.2,.4,1),opacity .2s}
+  .modal.open .sheet{transform:translateY(0);opacity:1}
+  .grab{width:38px;height:4px;border-radius:99px;background:#E7D8C6;margin:2px auto 12px}
+  .sheet h3{margin:0 0 3px;font-size:19px;font-weight:900;letter-spacing:-.04em}
+  .sheet .sub{margin:0 0 14px;font-size:12.5px;color:var(--sub);font-weight:600}
+  .xbtn{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;
+    background:#F6ECDF;color:#8A7A6A;font-size:15px;display:grid;place-items:center}
+
+  /* 진화 */
+  .evo{text-align:center;padding:4px 0 2px}
+  .evo .glowbox{position:relative;margin:2px auto 6px;width:200px;height:200px;border-radius:50%;
+    background:radial-gradient(circle,#FFF3CC 0%,#FFE9AE 45%,rgba(255,233,174,0) 72%);
+    display:grid;place-items:center}
+  .evo canvas{image-rendering:pixelated;width:190px;height:190px}
+  .evo .tag{display:inline-block;font-size:11px;font-weight:900;color:#B4781E;background:#FFF1CC;
+    padding:4px 10px;border-radius:99px;margin-bottom:6px}
+  .evo h4{margin:2px 0 4px;font-size:24px;font-weight:900;letter-spacing:-.05em}
+  .evo p{margin:0 0 14px;font-size:13px;color:var(--sub);font-weight:600}
+
+  /* 루트 선택 */
+  .routes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .route{border:1.5px solid var(--line);border-radius:20px;padding:12px 8px 10px;text-align:center;
+    background:linear-gradient(180deg,#FFFDF9,#FFF6EC);transition:transform .16s,border-color .2s}
+  .route:active{transform:scale(.97)}
+  .route canvas{image-rendering:pixelated;width:112px;height:112px}
+  .route b{display:block;font-size:14px;font-weight:900;margin-top:2px}
+  .route span{display:block;font-size:11px;color:var(--sub);font-weight:600;margin-top:2px}
+  .route.sel{border-color:var(--teal);box-shadow:0 0 0 3px rgba(46,129,118,.14)}
+
+  /* 도감 */
+  .dexwrap{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+  .branch{border:1px solid var(--line);border-radius:18px;padding:10px 8px;background:#FFFCF6}
+  .branch h4{margin:0 0 8px;font-size:12.5px;font-weight:900;color:#6B5A4A;text-align:center}
+  .dexlist{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .dex{border-radius:14px;border:1px solid var(--line);background:#fff;padding:5px 3px 6px;text-align:center;
+    position:relative;transition:transform .16s}
+  .dex canvas{image-rendering:pixelated;width:54px;height:54px;display:block;margin:0 auto}
+  .dex b{display:block;font-size:11px;font-weight:800;margin-top:2px}
+  .dex em{display:block;font-style:normal;font-size:9.5px;color:var(--weak);font-weight:700}
+  .dex.locked{background:#F8F2E9;border-style:dashed}
+  .dex.locked b{color:#B3A493}
+  .dex.cur{border-color:var(--teal);box-shadow:0 0 0 2px rgba(46,129,118,.14);background:#F6FCF9}
+  .dex.cur::after{content:"지금";position:absolute;top:5px;right:5px;font-size:8.5px;font-weight:900;
+    color:#fff;background:var(--teal);padding:1px 5px;border-radius:99px}
+  .dex .lock{position:absolute;top:5px;left:6px;font-size:10px}
+  .dexflat{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+  .dexnote{font-size:11px;color:var(--weak);text-align:center;margin:4px 0 0;font-weight:600}
+
+  /* 설정 */
+  .setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 2px;border-bottom:1px solid var(--line)}
+  .setrow:last-child{border-bottom:0}
+  .setrow .t{font-size:13.5px;font-weight:800}
+  .setrow .d{font-size:11px;color:var(--sub);font-weight:600;margin-top:2px}
+  .switch{width:50px;height:30px;border-radius:99px;background:#EADFD2;position:relative;transition:background .2s;flex:none}
+  .switch i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;
+    box-shadow:0 2px 5px rgba(0,0,0,.16);transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
+  .switch[aria-checked="true"]{background:var(--teal)}
+  .switch[aria-checked="true"] i{transform:translateX(20px)}
+  .nameinput{width:130px;text-align:right;font:inherit;font-weight:800;font-size:13.5px;color:var(--ink);
+    background:#FBF3E7;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+
+  /* 토스트 */
+  .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,14px);
+    background:rgba(47,42,38,.94);color:#FFF9F0;font-size:12.5px;font-weight:700;padding:11px 16px;
+    border-radius:14px;opacity:0;pointer-events:none;transition:opacity .24s,transform .24s;z-index:80;
+    box-shadow:0 10px 24px rgba(0,0,0,.22);max-width:86%;text-align:center;line-height:1.4}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* 디버그 */
+  .debug{position:fixed;left:8px;bottom:8px;z-index:35;display:none;gap:6px;flex-wrap:wrap;max-width:220px}
+  .debug.on{display:flex}
+  .debug button{background:rgba(47,42,38,.85);color:#fff;font-size:10.5px;font-weight:700;
+    padding:7px 9px;border-radius:9px}
+
+  @media (max-width:360px){
+    .app{padding-left:11px;padding-right:11px}
+    .mood .emo,.act .emo{font-size:20px}
+    .mood .lab,.act .lab{font-size:10.5px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span>하루도트펫 <small>haru dot pet</small></div>
+    <button class="iconbtn" id="btnSettings" aria-label="설정">⚙️</button>
+  </div>
+
+  <section class="card" aria-label="펫 방">
+    <div class="hud">
+      <span class="day" id="hudDay">D+1</span>
+      <span class="lv" id="hudLv">Lv.1</span>
+      <div class="spacer"></div>
+      <div class="aff" title="애정도">
+        <span class="heart">💗</span>
+        <div class="bar"><i id="affBar"></i></div>
+        <span class="num" id="affNum">10%</span>
+      </div>
+    </div>
+
+    <div class="roomwrap" id="roomWrap">
+      <canvas id="scene" aria-label="펫이 있는 방"></canvas>
+      <div class="decorchip" id="decorChip">소품 0/6</div>
+      <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
+      <div class="tapzone" id="tapzone" role="button" tabindex="0" aria-label="펫 쓰다듬기"></div>
+      <div class="hint" id="hint">펫을 콕 눌러 보세요</div>
+    </div>
+
+    <div class="roomfoot">
+      <span id="footName">몽글이</span><b>와 함께한 지 <span id="footDays">1</span>일째</b>
+      <span class="dotsep">·</span>
+      <span id="moodBadge" class="moodtext">🌤️ 오늘은 어떤 하루?</span>
+    </div>
+    <div class="xpstrip">
+      <span class="xplabel" id="xpLabel">다음 진화까지</span>
+      <div class="xptrack"><i id="xpFill"></i></div>
+      <b id="xpNeed">10 XP</b>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="shead"><h2>오늘 기분은?</h2><span>하루 한 번</span></div>
+    <div class="moods" id="moods">
+      <button class="mood" data-mood="happy" aria-pressed="false"><span class="emo">😊</span><span class="lab">좋아요</span><span class="tick"></span></button>
+      <button class="mood" data-mood="soso" aria-pressed="false"><span class="emo">😐</span><span class="lab">그저그래요</span><span class="tick"></span></button>
+      <button class="mood" data-mood="tired" aria-pressed="false"><span class="emo">😴</span><span class="lab">피곤해요</span><span class="tick"></span></button>
+      <button class="mood" data-mood="angry" aria-pressed="false"><span class="emo">😤</span><span class="lab">속상해요</span><span class="tick"></span></button>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="shead"><h2>돌보기</h2><span id="careLeft">4개 남았어요</span></div>
+    <div class="care" id="care">
+      <button class="act" data-act="water"><span class="emo">💧</span><span class="lab">물</span><span class="xp">+8</span></button>
+      <button class="act" data-act="walk"><span class="emo">🚶</span><span class="lab">산책</span><span class="xp">+12</span></button>
+      <button class="act" data-act="rest"><span class="emo">🌙</span><span class="lab">휴식</span><span class="xp">+10</span></button>
+      <button class="act" data-act="pet"><span class="emo">💕</span><span class="lab">쓰다듬기</span><span class="xp">+6</span></button>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button class="btn primary" id="btnDex">📖 진화 도감</button>
+    <button class="btn ghost" id="btnShare">🔗 자랑하기</button>
+  </div>
+
+  <p class="foot">기록은 <b>이 기기에만</b> 저장돼요 · 하루 10초면 충분해요</p>
+</div>
+
+<!-- 공통 모달 -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="dim" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <button class="xbtn" data-close aria-label="닫기">✕</button>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="debug" id="debug">
+  <button data-dbg="xp50">+50 XP</button>
+  <button data-dbg="xp200">+200 XP</button>
+  <button data-dbg="day">다음 날</button>
+  <button data-dbg="reset">초기화</button>
+</div>
+
+<script src="pixel.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (s) { return document.querySelector(s); };
+  var FORMS = Pixel.FORMS, DECOR = Pixel.DECOR;
+
+  /* ---------------- 날짜 ---------------- */
+  function ymd(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function today() { return ymd(new Date()); }
+  function dayDiff(a, b) {
+    var A = new Date(a + 'T00:00:00'), B = new Date(b + 'T00:00:00');
+    return Math.round((B - A) / 86400000);
+  }
+
+  /* ---------------- 토스 브리지 ----------------
+   * 실제 .ait 빌드에서는 @apps-in-toss/web-framework의
+   * Storage / Share 모듈이 window.AppsInToss 로 주입됩니다.
+   * 브라우저(테스트)에서는 localStorage · Web Share · clipboard로 대체합니다.
+   */
+  var Bridge = {
+    sdk: function () { return window.AppsInToss || null; },
+    ready: false,
+    get: async function (key) {
+      var s = this.sdk();
+      try {
+        if (s && s.Storage && s.Storage.getItem) return await s.Storage.getItem(key);
+      } catch (e) { /* 폴백 */ }
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    },
+    set: async function (key, val) {
+      var s = this.sdk();
+      try {
+        if (s && s.Storage && s.Storage.setItem) { await s.Storage.setItem(key, val); return true; }
+      } catch (e) { /* 폴백 */ }
+      try { localStorage.setItem(key, val); return true; } catch (e) { return false; }
+    },
+    share: async function (path, message) {
+      var s = this.sdk();
+      var link = null;
+      try {
+        if (s && s.Share && s.Share.createLink) link = await s.Share.createLink({ path: path });
+        else if (s && s.getTossShareLink) link = await s.getTossShareLink(path);
+      } catch (e) { link = null; }
+      if (!link) link = 'https://toss.im/_m/' + path.replace('intoss://', '');
+      var text = message + '\n' + link;
+      try {
+        if (s && s.Share && s.Share.sendMessage) { await s.Share.sendMessage({ message: text }); return { ok: true, link: link, via: 'toss' }; }
+      } catch (e) { /* 계속 */ }
+      try {
+        if (navigator.share) { await navigator.share({ text: text }); return { ok: true, link: link, via: 'web' }; }
+      } catch (e) { if (e && e.name === 'AbortError') return { ok: false, canceled: true, link: link }; }
+      try {
+        await navigator.clipboard.writeText(text);
+        return { ok: true, link: link, via: 'clipboard' };
+      } catch (e) { /* 아래 폴백 */ }
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        ta.remove();
+        return ok ? { ok: true, link: link, via: 'clipboard' } : { ok: false, link: link };
+      } catch (e2) {
+        return { ok: false, link: link };
+      }
+    }
+  };
+
+  var KEY_STATE = 'harupet.state.v1';
+  var KEY_NOTIFY = 'harupet.notify.v1';
+
+  /* ---------------- 상태 ---------------- */
+  var XP = { water: 8, walk: 12, rest: 10, pet: 6, mood: 4 };
+  var ACT_LABEL = { water: '물 마시기', walk: '산책', rest: '휴식', pet: '쓰다듬기' };
+  var MOODS = {
+    happy: { emo: '😊', label: '좋아요', badge: '☀️ 맑은 하루' },
+    soso: { emo: '😐', label: '그저그래요', badge: '⛅ 그럭저럭' },
+    tired: { emo: '😴', label: '피곤해요', badge: '🌙 푹 쉬는 밤' },
+    angry: { emo: '😤', label: '속상해요', badge: '🌧️ 비 오는 마음' }
+  };
+
+  function fresh() {
+    return {
+      v: 1, name: '몽글이', start: today(), xp: 0, aff: 10,
+      mood: null, moodDate: null, form: 'egg', route: null,
+      unlocked: ['egg'], decor: [],
+      doneDate: today(), done: {},
+      streak: 0, lastCare: null,
+      notify: true, pets: 0, seenRoute: false
+    };
+  }
+
+  var S = fresh();
+  var particles = [];
+  var scene = null;
+  var sheetOpen = null;
+  var pendingEvolve = [];
+  var saveTimer = null;
+
+  /* ---------------- 저장 ---------------- */
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try { Bridge.set(KEY_STATE, JSON.stringify(S)); } catch (e) {}
+      try { Bridge.set(KEY_NOTIFY, S.notify ? '1' : '0'); } catch (e) {}
+    }, 120);
+  }
+
+  async function load() {
+    var raw = null;
+    try { raw = await Bridge.get(KEY_STATE); } catch (e) {}
+    if (raw) {
+      try {
+        var o = JSON.parse(raw);
+        S = Object.assign(fresh(), o);
+      } catch (e) { S = fresh(); }
+    }
+    var nv = null;
+    try { nv = await Bridge.get(KEY_NOTIFY); } catch (e) {}
+    if (nv === '0') S.notify = false;
+    else if (nv === '1') S.notify = true;
+    normaliseDay();
+  }
+
+  function normaliseDay() {
+    var t = today();
+    if (S.doneDate !== t) {
+      var hadYesterday = false;
+      if (S.lastCare) hadYesterday = dayDiff(S.lastCare, t) === 1;
+      S.streak = hadYesterday ? (S.streak || 0) : 0;
+      if (!hadYesterday) S.aff = Math.max(0, S.aff - 3);
+      S.done = {};
+      S.doneDate = t;
+      S.pets = 0;
+      if (S.moodDate !== t) S.mood = null;
+      save();
+    }
+  }
+
+  /* ---------------- 계산 ---------------- */
+  function dayNo() { return Math.max(1, dayDiff(S.start, today()) + 1); }
+  function level() { return Math.min(99, 1 + Math.floor(S.xp / 50)); }
+  function stageForms() {
+    var out = [];
+    for (var id in FORMS) {
+      var f = FORMS[id];
+      if (f.xp <= 0) continue;
+      if (f.xp <= S.xp) out.push(id);
+    }
+    return out;
+  }
+  function nextForm() {
+    var best = null;
+    for (var id in FORMS) {
+      var f = FORMS[id];
+      if (f.xp > S.xp) continue;
+      if (!best || f.stage > FORMS[best].stage) best = id;
+    }
+    if (!best) return null;
+    if (S.route) {
+      var mine = null;
+      for (var id2 in FORMS) {
+        var f2 = FORMS[id2];
+        if (f2.route === S.route && f2.xp <= S.xp && f2.stage > 1) {
+          if (!mine || f2.stage > FORMS[mine].stage) mine = id2;
+        }
+      }
+      if (mine) return mine;
+      return S.form;
+    }
+    return best;
+  }
+  function decorFor(xp) {
+    return DECOR.filter(function (d) { return d.xp <= xp; }).map(function (d) { return d.id; });
+  }
+
+  /* ---------------- 씬 ---------------- */
+  function initScene() {
+    var c = $('#scene');
+    scene = new Pixel.Scene(c, { scale: 4 });
+    fit();
+    window.addEventListener('resize', fit);
+  }
+  function fit() {
+    var w = $('#roomWrap').clientWidth;
+    var scale = Math.max(3, Math.min(7, Math.round(w / 96 * 2) / 2));
+    if (scene) scene.setScale(scale);
+  }
+
+  var anim = {
+    t0: performance.now(),
+    lastBlink: 0, blinkUntil: 0,
+    jumpUntil: 0, jumpStart: 0,
+    walkUntil: 0, walkStart: 0,
+    patUntil: 0,
+    tail: 0
+  };
+
+  function petState(t) {
+    var now = t;
+    var b = Math.sin((now - anim.t0) / 900) > 0 ? 1 : 0;
+    var eyes = 'open';
+    if (now < anim.blinkUntil) eyes = 'blink';
+    else if (now - anim.lastBlink > 2600 + Math.random() * 2000) {
+      anim.lastBlink = now; anim.blinkUntil = now + 140;
+      eyes = 'blink';
+    }
+    if (S.mood === 'tired' && now - anim.lastBlink > 5200) eyes = 'sleepy';
+    var jump = 0, walking = 0, jumpT = 0;
+    if (now < anim.jumpUntil) {
+      jumpT = (now - anim.jumpStart) / (anim.jumpUntil - anim.jumpStart);
+      jump = Math.sin(jumpT * Math.PI) * 4;
+    }
+    var x = 62;
+    if (now < anim.walkUntil) {
+      var k = (now - anim.walkStart) / (anim.walkUntil - anim.walkStart);
+      x = 62 + Math.sin(k * Math.PI) * 14;
+      walking = Math.floor(now / 140) % 2;
+    }
+    var eyesOut = eyes;
+    if (now < anim.patUntil) eyesOut = 'happy';
+    return {
+      form: S.form, x: x, bob: b, eyes: eyesOut, tail: Math.floor(now / 320) % 3,
+      jump: jump, pat: now < anim.patUntil, tongue: now < anim.patUntil,
+      ear: Math.floor(now / 1400) % 2, walk: walking,
+      sparkle: FORM_STAGE(S.form) >= 3
+    };
+  }
+  function FORM_STAGE(f) { return FORMS[f] ? FORMS[f].stage : 0; }
+
+  function sceneState(t) {
+    var hour = new Date().getHours();
+    return {
+      scene: Pixel.sceneForMood(S.mood, hour),
+      unlocked: S.decor,
+      lampOn: S.decor.indexOf('lamp') >= 0,
+      pet: petState(t)
+    };
+  }
+
+  /* ---------------- 파티클 ---------------- */
+  function spawnHearts(n) {
+    for (var i = 0; i < n; i++) {
+      particles.push({
+        kind: 'heart', x: 62 + (Math.random() - .5) * 16, y: 46 + Math.random() * 6,
+        vy: -14 - Math.random() * 10, vx: (Math.random() - .5) * 8,
+        life: 900 + Math.random() * 500, born: performance.now()
+      });
+    }
+  }
+  function spawnStars(n) {
+    for (var i = 0; i < n; i++) {
+      particles.push({
+        kind: 'star', x: 62 + (Math.random() - .5) * 30, y: 24 + Math.random() * 26,
+        vy: -4 - Math.random() * 12, vx: (Math.random() - .5) * 14,
+        life: 1000 + Math.random() * 800, born: performance.now()
+      });
+    }
+  }
+  function drawParticles(ctx, S_, t) {
+    var now = t;
+    particles = particles.filter(function (p) { return now - p.born < p.life; });
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      var k = (now - p.born) / 1000;
+      var x = p.x + p.vx * k;
+      var y = p.y + p.vy * k;
+      var a = 1 - (now - p.born) / p.life;
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      if (p.kind === 'heart') {
+        ctx.fillStyle = '#F07C86';
+        var px = Math.round(x) * S_, py = Math.round(y) * S_;
+        ctx.fillRect(px, py, S_, S_);
+        ctx.fillRect(px + 2 * S_, py, S_, S_);
+        ctx.fillRect(px - S_, py + S_, 4 * S_, S_);
+        ctx.fillRect(px, py + 2 * S_, 2 * S_, S_);
+      } else {
+        ctx.fillStyle = '#FFE9A8';
+        var sx = Math.round(x) * S_, sy = Math.round(y) * S_;
+        ctx.fillRect(sx, sy - S_, S_, 3 * S_);
+        ctx.fillRect(sx - S_, sy, 3 * S_, S_);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(sx, sy, S_, S_);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---------------- 렌더 루프 ---------------- */
+  function loop(t) {
+    if (!scene) return;
+    scene.draw(sceneState(t), t);
+    drawParticles(scene.ctx, scene.scale, t);
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------------- UI 갱신 ---------------- */
+  function render() {
+    $('#hudDay').textContent = 'D+' + dayNo();
+    $('#hudLv').textContent = 'Lv.' + level();
+    $('#affBar').style.width = Math.max(0, Math.min(100, S.aff)) + '%';
+    $('#affNum').textContent = Math.round(S.aff) + '%';
+    $('#footName').textContent = S.name;
+    $('#footDays').textContent = dayNo();
+    $('#decorChip').textContent = '소품 ' + S.decor.length + '/' + DECOR.length;
+    updateXpBar();
+    var md = S.mood ? MOODS[S.mood] : null;
+    $('#moodBadge').textContent = md ? md.badge : '🌤️ 오늘은 어떤 하루?';
+
+    document.querySelectorAll('.mood').forEach(function (b) {
+      var on = S.mood === b.getAttribute('data-mood');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.querySelector('.tick').textContent = on ? '✓ 기록됨' : '';
+    });
+
+    var left = 0;
+    document.querySelectorAll('.act').forEach(function (b) {
+      var key = b.getAttribute('data-act');
+      var isPet = key === 'pet';
+      var done = !!S.done[key];
+      if (isPet) done = !!S.done[key];
+      b.classList.toggle('done', done);
+      b.disabled = done && !isPet ? true : false;
+      if (isPet) b.disabled = S.pets >= 12;
+      var mark = b.querySelector('.doneMark');
+      if (done && !isPet) { if (!mark) { mark = document.createElement('span'); mark.className = 'doneMark'; mark.textContent = '✓'; b.appendChild(mark); } }
+      else if (mark) mark.remove();
+      if (!done) left++;
+    });
+    $('#careLeft').textContent = left > 0 ? left + '개 남았어요' : '오늘 돌보기 완료!';
+    $('#btnDex').textContent = '📖 진화 도감 ' + unlockedCount() + '/' + Object.keys(FORMS).length;
+  }
+  function unlockedCount() { return S.unlocked.length; }
+  function nextTarget() {
+    var list = Object.keys(FORMS).filter(function (f) { return FORMS[f].xp > S.xp; });
+    list.sort(function (a, b) { return FORMS[a].xp - FORMS[b].xp; });
+    var cand = list[0] || null;
+    if (cand && FORMS[cand].route !== 'origin' && !S.route) return { id: cand, label: '고양이/강아지' };
+    return cand ? { id: cand, label: FORMS[cand].name } : null;
+  }
+  function updateXpBar() {
+    var t = nextTarget();
+    if (!t) {
+      $('#xpLabel').textContent = '최종 진화 완료';
+      $('#xpFill').style.width = '100%';
+      $('#xpNeed').textContent = '👑';
+      return;
+    }
+    var prev = 0;
+    Object.keys(FORMS).forEach(function (f) {
+      if (FORMS[f].xp <= S.xp && FORMS[f].xp > prev) prev = FORMS[f].xp;
+    });
+    var need = FORMS[t.id].xp;
+    var pct = Math.max(3, Math.min(100, ((S.xp - prev) / Math.max(1, need - prev)) * 100));
+    $('#xpLabel').textContent = '다음 진화 · ' + t.label;
+    $('#xpFill').style.width = pct + '%';
+    $('#xpNeed').textContent = Math.max(0, need - S.xp) + ' XP';
+  }
+  function unlock(id) {
+    if (S.unlocked.indexOf(id) < 0) S.unlocked.push(id);
+  }
+
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+  function bubble(msg, ms) {
+    var el = $('#bubble');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove('show'); }, ms || 2200);
+  }
+
+  /* ---------------- 돌보기 ---------------- */
+  var REACT = {
+    water: ['물 마셔 줘서 고마워!', '벌컥벌컥, 시원하다', '물은 하루에 한 잔 더!'],
+    walk: ['산책 최고야!', '바람이 좋다~', '같이 걸어서 신나'],
+    rest: ['쉬는 것도 중요해', '잠깐 눈 붙이자', '충전 완료!'],
+    pet: ['히히, 간지러워', '한 번 더!', '너 손이 좋아']
+  };
+  function rand(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+  function gainXp(n) {
+    var before = S.xp;
+    S.xp += n;
+    checkUnlocks(before);
+  }
+
+  function hideHint() { var h = $('#hint'); if (h) h.style.opacity = '0'; }
+
+  function doAct(key) {
+    var first = !S.done[key];
+    if (key === 'pet') {
+      if (S.pets >= 12) { bubble('오늘은 여기까지! 내일 또 만져 줘'); return; }
+      S.pets++;
+      S.aff = Math.min(100, S.aff + 1.2);
+      anim.patUntil = performance.now() + 900;
+      spawnHearts(3);
+      hideHint();
+      S.done.pet = true;
+      if (S.pets === 1) { gainXp(XP.pet); S.done.pet = true; }
+      bubble(rand(REACT.pet), 1600);
+      save(); render();
+      return;
+    }
+    if (!first) return;
+
+    S.done[key] = true;
+    S.aff = Math.min(100, S.aff + (key === 'walk' ? 7 : 5));
+    S.lastCare = today();
+    var y = dayDiff(S.start, today());
+    if (S.streak === 0) S.streak = 1;
+    anim.patUntil = performance.now() + 700;
+    if (key === 'walk') {
+      anim.walkStart = performance.now();
+      anim.walkUntil = anim.walkStart + 1400;
+    }
+    spawnHearts(key === 'walk' ? 5 : 3);
+    hideHint();
+    gainXp(XP[key]);
+    bubble(rand(REACT[key]), 1800);
+    save(); render();
+  }
+
+  function pickMood(m) {
+    var isNew = S.moodDate !== today();
+    S.mood = m;
+    if (isNew) {
+      S.moodDate = today();
+      S.aff = Math.min(100, S.aff + 3);
+      gainXp(XP.mood);
+      bubble(MOODS[m].emo + ' ' + rand({
+        happy: ['오늘 기분 최고야!', '좋은 하루 같이 보내자'],
+        soso: ['그럭저럭, 그런 날도 있지', '잠깐 같이 쉬어 갈까?'],
+        tired: ['오늘은 푹 쉬어도 괜찮아', '내가 옆에 있어 줄게'],
+        angry: ['속상했구나, 다 토해 내자', '내가 안아 줄게']
+      }[m]), 2200);
+    } else {
+      bubble(MOODS[m].emo + ' 기분을 다시 골랐어', 1600);
+    }
+    save(); render();
+  }
+
+  /* ---------------- 해금 ---------------- */
+  function checkUnlocks(beforeXp) {
+    var newly = [];
+
+    /* 도감 */
+    for (var id in FORMS) {
+      var f = FORMS[id];
+      if (f.xp > 0 && f.xp <= S.xp && S.unlocked.indexOf(id) < 0) {
+        S.unlocked.push(id);
+        newly.push(id);
+      }
+    }
+    /* 소품 */
+    var newDecor = [];
+    DECOR.forEach(function (d) {
+      if (d.xp <= S.xp && S.decor.indexOf(d.id) < 0) {
+        S.decor.push(d.id);
+        newDecor.push(d);
+      }
+    });
+
+    if (newDecor.length) {
+      setTimeout(function () {
+        var d = newDecor[newDecor.length - 1];
+        toast('새 소품 · ' + d.name + ' 해금!');
+        bubble(d.line, 2200);
+      }, 500);
+    }
+
+    if (newly.length) queueEvolve(newly);
+  }
+
+  function queueEvolve(list) {
+    list.sort(function (a, b) { return FORM_STAGE(a) - FORM_STAGE(b); });
+    pendingEvolve = pendingEvolve.concat(list);
+    if (!sheetOpen) runEvolve();
+  }
+
+  function runEvolve() {
+    if (!pendingEvolve.length) return;
+    var id = pendingEvolve.shift();
+    var f = FORMS[id];
+    if (f.route !== 'origin' && !S.route) {
+      showRouteChoice(function () {
+        S.form = S.route === 'cat' ? 'cat1' : 'dog1';
+        unlock(S.form);
+        evolveModal(S.form, true);
+      });
+      return;
+    }
+    if (f.route !== 'origin' && S.route && f.route !== S.route) {
+      /* 다른 루트는 조용히 도감에만 추가 */
+      runEvolve();
+      return;
+    }
+    evolveModal(id, true);
+  }
+
+  function evolveModal(id, celebrate) {
+    var f = FORMS[id];
+    S.form = id;
+    S.aff = Math.min(100, S.aff + 4);
+    anim.jumpStart = performance.now();
+    anim.jumpUntil = anim.jumpStart + 700;
+    spawnStars(18);
+    spawnHearts(6);
+    save();
+    render();
+    openSheet(
+      '<div class="evo">' +
+        '<span class="tag">' + (f.stage >= 4 ? '👑 최종 진화' : '✨ 진화!') + '</span>' +
+        '<div class="glowbox"><canvas id="evoCanvas" width="200" height="200"></canvas></div>' +
+        '<h4>' + f.name + '</h4>' +
+        '<p>' + f.line + '</p>' +
+      '</div>' +
+      '<button class="btn primary" data-close style="width:100%">좋아, 계속 돌볼게!</button>',
+      '진화'
+    );
+    var c = document.getElementById('evoCanvas');
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    var ox = 100 - 20 * 5, oy = 100 - 20 * 5;
+    Pixel.petSprite(id, { eyes: 'happy', pat: true }).paint(ctx, ox, oy, 5);
+  }
+
+  function showRouteChoice(after) {
+    openSheet(
+      '<h3 id="modalTitle">어떤 친구로 자라 볼까?</h3>' +
+      '<p class="sub">한 번 고른 루트도 도감에서 언제든 바꿀 수 있어요.</p>' +
+      '<div class="routes">' +
+        '<button class="route" data-route="cat"><canvas width="112" height="112"></canvas><b>🐱 고양이</b><span>도도하고 포근한 냥이</span></button>' +
+        '<button class="route" data-route="dog"><canvas width="112" height="112"></canvas><b>🐶 강아지</b><span>신나고 다정한 멍이</span></button>' +
+      '</div>' +
+      '<p class="dexnote">나중에 다른 루트도 함께 자라요</p>',
+      '루트 선택'
+    );
+    var btns = document.querySelectorAll('.route');
+    btns.forEach(function (b) {
+      var r = b.getAttribute('data-route');
+      var ctx = b.querySelector('canvas').getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      Pixel.petSprite(r === 'cat' ? 'cat1' : 'dog1', { eyes: 'open' }).paint(ctx, 0, 0, 2.8);
+      b.addEventListener('click', function () {
+        btns.forEach(function (x) { x.classList.remove('sel'); });
+        b.classList.add('sel');
+        S.route = r;
+        S.seenRoute = true;
+        S.form = r === 'cat' ? 'cat1' : 'dog1';
+        unlock(S.form);
+        save();
+        closeSheet();
+        setTimeout(function () { if (after) after(); render(); }, 260);
+      });
+    });
+  }
+
+  /* ---------------- 도감 ---------------- */
+  function openDex() {
+    var total = Object.keys(FORMS).length;
+    var html = '<h3 id="modalTitle">진화 도감</h3>' +
+      '<p class="sub">해금한 모습은 언제든 변신할 수 있어요 · ' + S.unlocked.length + '/' + total + '</p>';
+
+    function cell(id) {
+      var f = FORMS[id];
+      var isUnlocked = S.unlocked.indexOf(id) >= 0;
+      var cur = S.form === id;
+      return '<button class="dex ' + (isUnlocked ? '' : 'locked') + (cur ? ' cur' : '') + '" data-form="' + id + '" ' +
+        (isUnlocked ? 'aria-label="' + f.name + '로 변신"' : 'aria-label="잠긴 모습, XP ' + f.xp + '에서 해금"') + '>' +
+        (isUnlocked ? '' : '<span class="lock">🔒</span>') +
+        '<canvas width="54" height="54" data-pix="' + id + '" data-lock="' + (isUnlocked ? 0 : 1) + '"></canvas>' +
+        '<b>' + (isUnlocked ? f.name : '???') + '</b>' +
+        '<em>' + (isUnlocked ? (f.stage === 0 ? '태어나기 전' : 'XP ' + f.xp) : 'XP ' + f.xp) + '</em>' +
+        '</button>';
+    }
+
+    html += '<div class="dexflat" style="grid-template-columns:1fr 1fr;max-width:230px;margin:0 auto 12px">' +
+      cell('egg') + cell('blob') + '</div>';
+
+    html += '<div class="dexwrap">' +
+      '<div class="branch"><h4>🐱 고양이 루트</h4><div class="dexlist">' +
+        cell('cat1') + cell('cat2') + cell('cat3') + cell('cat4') +
+      '</div></div>' +
+      '<div class="branch"><h4>🐶 강아지 루트</h4><div class="dexlist">' +
+        cell('dog1') + cell('dog2') + cell('dog3') + cell('dog4') +
+      '</div></div>' +
+      '</div>';
+
+    html += '<p class="dexnote">' + (S.route ? '' : '아직 루트를 고르지 않았어요 · XP 30에서 선택') + '</p>';
+
+    openSheet(html, '도감');
+
+    document.querySelectorAll('.dex').forEach(function (b) {
+      var id = b.getAttribute('data-form');
+      var cv = b.querySelector('canvas');
+      var ctx = cv.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      var locked = cv.getAttribute('data-lock') === '1';
+      var sp = Pixel.petSprite(id, { eyes: locked ? 'sleepy' : 'open' });
+      if (locked) {
+        sp.paint(ctx, 0, 0, 54 / 40, 0.16);
+        ctx.fillStyle = 'rgba(120,100,85,.45)';
+        ctx.font = '700 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('?', 27, 32);
+      } else {
+        sp.paint(ctx, 0, 0, 54 / 40);
+      }
+      b.addEventListener('click', function () {
+        if (locked) { toast('XP ' + FORMS[id].xp + '에서 만날 수 있어요'); return; }
+        if (S.form === id) { toast('지금 이 모습이에요'); return; }
+        transform(id);
+      });
+    });
+  }
+
+  function transform(id) {
+    var f = FORMS[id];
+    spawnStars(12);
+    S.form = id;
+    save(); render();
+    closeSheet();
+    setTimeout(function () {
+      toast(f.name + '(으)로 변신!');
+      bubble(f.name + '! 반가워 ✨', 2000);
+    }, 240);
+  }
+
+  /* ---------------- 설정 ---------------- */
+  function openSettings() {
+    openSheet(
+      '<h3 id="modalTitle">설정</h3>' +
+      '<p class="sub">' + S.name + '의 방 · D+' + dayNo() + '</p>' +
+      '<div class="setrow"><div><div class="t">펫 이름</div><div class="d">방 안에서 불리는 이름</div></div>' +
+        '<input class="nameinput" id="nameInput" maxlength="8" value="' + S.name.replace(/"/g, '&quot;') + '"></div>' +
+      '<div class="setrow"><div><div class="t">매일 돌보기 알림</div><div class="d">저녁 8시, 10초만 같이 해요</div></div>' +
+        '<button class="switch" id="notifySwitch" role="switch" aria-checked="' + (S.notify ? 'true' : 'false') + '"><i></i></button></div>' +
+      '<div class="setrow"><div><div class="t">함께한 기록</div><div class="d">' + dayNo() + '일 · 연속 ' + (S.streak || 1) + '일 · 쓰다듬기 ' + S.pets + '회</div></div>' +
+        '<span style="font-size:20px">🐾</span></div>' +
+      '<div class="setrow"><div><div class="t">데이터</div><div class="d">기록은 기기에만 저장돼요</div></div>' +
+        '<button class="btn ghost" style="height:38px;padding:0 12px;font-size:12px" id="resetBtn">처음부터</button></div>' +
+      '<p class="dexnote" style="margin-top:14px">하루도트펫 v1.0 · 토스 미니앱</p>',
+      '설정'
+    );
+    var ni = document.getElementById('nameInput');
+    ni.addEventListener('change', function () {
+      var v = (ni.value || '').trim().slice(0, 8);
+      if (v) { S.name = v; save(); render(); toast('이름을 ' + v + '(으)로 바꿨어요'); }
+    });
+    var sw = document.getElementById('notifySwitch');
+    sw.addEventListener('click', function () {
+      S.notify = !S.notify;
+      sw.setAttribute('aria-checked', S.notify ? 'true' : 'false');
+      save();
+      toast(S.notify ? '알림을 켰어요 · 저녁 8시' : '알림을 껐어요');
+    });
+    document.getElementById('resetBtn').addEventListener('click', function () {
+      if (confirm('기록을 모두 지우고 알부터 다시 시작할까요?')) {
+        var name = S.name, notify = S.notify;
+        S = fresh();
+        S.name = name; S.notify = notify; S.unlocked = ['egg'];
+        save(); render(); closeSheet(); toast('알부터 다시 시작해요');
+      }
+    });
+  }
+
+  /* ---------------- 모달 ---------------- */
+  function openSheet(html, label) {
+    var m = $('#modal');
+    $('#sheetBody').innerHTML = html;
+    var h = document.querySelector('#sheetBody h3');
+    if (h) h.id = 'modalTitle';
+    m.classList.add('open');
+    sheetOpen = label || 'sheet';
+    var first = m.querySelector('button, input');
+    if (first) setTimeout(function () { try { first.focus({ preventScroll: true }); } catch (e) {} }, 60);
+  }
+  function closeSheet() {
+    var m = $('#modal');
+    m.classList.remove('open');
+    sheetOpen = null;
+    setTimeout(function () {
+      if (!sheetOpen) {
+        $('#sheetBody').innerHTML = '';
+        if (pendingEvolve.length) runEvolve();
+      }
+    }, 320);
+  }
+
+  /* ---------------- 자랑하기 ---------------- */
+  async function share() {
+    var f = FORMS[S.form] || FORMS.blob;
+    var msg = '내 하루도트펫은 ' + f.name + '! D+' + dayNo() + ' · 애정도 ' + Math.round(S.aff) + '% 🐾';
+    var res = await Bridge.share('intoss://haru-dot-pet', msg);
+    if (res && res.ok) {
+      toast(res.via === 'clipboard' ? '자랑 링크를 복사했어요' : '자랑 링크를 보냈어요');
+    } else if (res && res.canceled) {
+      /* 취소는 조용히 */
+    } else {
+      toast('공유를 열 수 없어요');
+    }
+  }
+
+  /* ---------------- 이벤트 ---------------- */
+  function bind() {
+    document.getElementById('tapzone').addEventListener('click', function () {
+      doAct('pet');
+      $('#hint').style.opacity = '0';
+    });
+    document.getElementById('tapzone').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doAct('pet'); }
+    });
+    document.querySelectorAll('.mood').forEach(function (b) {
+      b.addEventListener('click', function () { pickMood(b.getAttribute('data-mood')); });
+    });
+    document.querySelectorAll('.act').forEach(function (b) {
+      b.addEventListener('click', function () { doAct(b.getAttribute('data-act')); });
+    });
+    document.getElementById('btnDex').addEventListener('click', openDex);
+    document.getElementById('btnSettings').addEventListener('click', openSettings);
+    document.getElementById('btnShare').addEventListener('click', share);
+    document.getElementById('modal').addEventListener('click', function (e) {
+      if (e.target.hasAttribute('data-close')) closeSheet();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && sheetOpen) closeSheet();
+    });
+    /* 디버그 패널 */
+    var params = new URLSearchParams(location.search);
+    if (params.get('debug')) {
+      $('#debug').classList.add('on');
+      document.querySelectorAll('[data-dbg]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var k = b.getAttribute('data-dbg');
+          if (k === 'xp50') gainXp(50);
+          if (k === 'xp200') gainXp(200);
+          if (k === 'day') { S.doneDate = '1999-01-01'; normaliseDay(); }
+          if (k === 'reset') { S = fresh(); }
+          save(); render();
+        });
+      });
+    }
+  }
+
+  /* URL 파라미터(테스트용) — 저장된 상태를 불러온 뒤 적용한다. */
+  function applyParams() {
+    var params = new URLSearchParams(location.search);
+    if (params.get('xp')) {
+      var v = parseInt(params.get('xp'), 10);
+      if (!isNaN(v)) {
+        S.xp = v;
+        S.unlocked = ['egg'].concat(stageForms());
+        S.decor = decorFor(v);
+      }
+    }
+    if (params.get('form') && FORMS[params.get('form')]) {
+      S.form = params.get('form');
+      unlock(S.form);
+    }
+    if (params.get('mood') && MOODS[params.get('mood')]) { S.mood = params.get('mood'); S.moodDate = today(); }
+    if (params.get('route')) S.route = params.get('route');
+  }
+
+  /* ---------------- 시작 ---------------- */
+  async function boot() {
+    initScene();
+    bind();
+    await load();
+    applyParams();
+    /* 첫 방문 안내 */
+    setTimeout(function () { var h = $('#hint'); if (h) h.style.opacity = '0'; }, 9000);
+    if (!S.mood && !sessionStorage.getItem('haru.intro')) {
+      sessionStorage.setItem('haru.intro', '1');
+      setTimeout(function () {
+        bubble('안녕! 나는 ' + S.name + '. 오늘 기분을 알려 줘 🐾', 3200);
+      }, 700);
+    }
+    render();
+    requestAnimationFrame(loop);
+    var s = Bridge.sdk();
+    document.documentElement.setAttribute('data-runtime', s ? 'toss' : 'browser');
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
