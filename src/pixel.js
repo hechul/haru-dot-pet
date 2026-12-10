@@ -1,6 +1,7 @@
 /* 하루도트펫 — 픽셀아트 엔진
- * 40×40 도트 스프라이트(펫 10종) + 96×64 도트 방.
- * 외부 라이브러리·이미지 없이 캔버스에 직접 찍습니다.
+ * 고화질 2D 픽셀아트 방(room-bg) + 펫 10종 PNG를 캔버스에 얹고,
+ * 시간대·기분 색감/날씨 오버레이와 소품 이펙트를 그립니다.
+ * 그림 로딩 실패 시에는 같은 도트 코드로 그린 스프라이트로 대체합니다.
  */
 
   'use strict';
@@ -149,6 +150,35 @@
     dog3: { fur: '#FAFDFF', shade: '#D3E0F1', ear: '#E6EFFA', light: '#FFFFFF', inner: '#D7E3F4', eye: '#33404E', nose: '#8FA3BC', muzzle: '#F1F6FC', line: '#67758A' },
     dog4: { fur: '#FFFEF9', shade: '#E4DDCE', ear: '#F1E9DC', light: '#FFFFFF', inner: '#EFC3A6', eye: '#33404E', nose: '#4A3A34', muzzle: '#FFFFFF', gold: '#F3C24D', jewel: '#D9536B', collar: '#D9536B', line: '#42312C' }
   };
+
+  /* ------------------------------------------------------------------ *
+   * 고화질 픽셀아트 (public/art)
+   * ------------------------------------------------------------------ */
+  var ART = {
+    room: 'art/room-bg.png',
+    egg: 'art/pet-egg.png', blob: 'art/pet-baby.png',
+    cat1: 'art/pet-cat1.png', cat2: 'art/pet-cat2.png', cat3: 'art/pet-cat3.png', cat4: 'art/pet-cat4.png',
+    dog1: 'art/pet-dog1.png', dog2: 'art/pet-dog2.png', dog3: 'art/pet-dog3.png', dog4: 'art/pet-dog4.png'
+  };
+  var artCache = {};
+  var artPromise = null;
+
+  function loadArt() {
+    if (artPromise) return artPromise;
+    if (typeof Image == 'undefined') return Promise.resolve(artCache);
+    artPromise = Promise.all(Object.keys(ART).map(function (id) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.decoding = 'async';
+        img.onload = function () { artCache[id] = img; resolve(); };
+        img.onerror = function () { resolve(); };
+        img.src = ART[id];
+      });
+    })).then(function () { return artCache; });
+    return artPromise;
+  }
+  function artPath(id) { return ART[id] || ART.blob; }
+  function artImage(id) { return artCache[id] || null; }
 
   function isCat(f) { return f.indexOf('cat') === 0; }
   function isDog(f) { return f.indexOf('dog') === 0; }
@@ -786,13 +816,223 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * 씬 렌더러
+   * 씬 렌더러 (고화질 아트 + 시간대/날씨 오버레이)
    * ------------------------------------------------------------------ */
+  var STARS = [
+    [0.10, 0.14], [0.24, 0.07], [0.38, 0.20], [0.55, 0.10], [0.70, 0.24], [0.86, 0.12],
+    [0.16, 0.36], [0.31, 0.46], [0.48, 0.33], [0.63, 0.43], [0.80, 0.52], [0.92, 0.30],
+    [0.22, 0.58], [0.42, 0.60], [0.58, 0.55], [0.74, 0.64], [0.88, 0.50]
+  ];
+  var WINBOX = { x: 32.4, y: 4.4, w: 31.6, h: 29.4 };
+  var TINT = {
+    sunny: { color: '#FFF3D8', alpha: 0.05, warm: 0.12 },
+    dawn: { color: '#FFD3B4', alpha: 0.10, warm: 0.16 },
+    dusk: { color: '#FFB07A', alpha: 0.13, warm: 0.18 },
+    cloudy: { color: '#A9C0CF', alpha: 0.12, warm: 0 },
+    rain: { color: '#73899F', alpha: 0.25, warm: 0 },
+    night: { color: '#28325C', alpha: 0.46, warm: 0 }
+  };
+
+  function drawWeather(ctx, scene, period, t, S) {
+    var W = 96 * S, H = 54 * S;
+    var ts = t / 1000;
+    var look = TINT[scene] || TINT.sunny;
+    var mixp = TINT[period];
+    var alpha = look.alpha;
+    var color = look.color;
+    if (mixp && period !== scene) {
+      alpha = (alpha + mixp.alpha * 0.45) / 1.45;
+      color = mix(look.color, mixp.color, 0.4);
+    }
+    if (alpha > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    if (look.warm > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      var g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(255,' + (scene === 'dusk' ? '168' : '226') + ',' + (scene === 'dusk' ? '108' : '186') + ',' + look.warm + ')');
+      g.addColorStop(0.65, 'rgba(255,224,178,' + (look.warm * 0.35) + ')');
+      g.addColorStop(1, 'rgba(255,220,170,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    var wx = WINBOX.x * S, wy = WINBOX.y * S, ww = WINBOX.w * S, wh = WINBOX.h * S;
+    if (scene === 'night') {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
+      for (var i = 0; i < STARS.length; i++) {
+        var tw = 0.35 + 0.65 * Math.abs(Math.sin(ts * 1.3 + i * 1.7));
+        ctx.globalAlpha = tw;
+        ctx.fillStyle = i % 5 === 0 ? '#FFF3C4' : '#FFFFFF';
+        var sx = Math.round((wx + STARS[i][0] * ww) / S) * S;
+        var sy = Math.round((wy + STARS[i][1] * wh) / S) * S;
+        ctx.fillRect(sx, sy, S, S);
+        if (i % 6 === 0) {
+          ctx.globalAlpha = tw * 0.8;
+          ctx.fillRect(sx - S, sy, 3 * S, S);
+          ctx.fillRect(sx, sy - S, S, 3 * S);
+        }
+      }
+      ctx.globalAlpha = 1;
+      /* 달 */
+      var mx = wx + ww * 0.76, my = wy + wh * 0.2;
+      ctx.fillStyle = 'rgba(255,246,214,0.20)';
+      ctx.beginPath(); ctx.arc(mx, my, 7.2 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FFF6D6';
+      ctx.beginPath(); ctx.arc(mx, my, 4.1 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(232,220,184,0.85)';
+      ctx.beginPath(); ctx.arc(mx - 1.1 * S, my - 0.8 * S, 0.9 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(mx + 1.3 * S, my + 1.2 * S, 0.6 * S, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    if (scene === 'rain') {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
+      ctx.strokeStyle = 'rgba(228,242,252,0.9)';
+      ctx.lineWidth = Math.max(1, S * 0.55);
+      for (var r = 0; r < 32; r++) {
+        var rx = wx + ((r * 37 + ts * 22) % ww);
+        var ry = wy + ((r * 61 + ts * 170) % wh);
+        ctx.globalAlpha = 0.22 + 0.28 * ((r * 7) % 3) / 2;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 1.3 * S, ry + (2.4 + (r % 3) * 0.7) * S);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      /* 유리 물방울 */
+      ctx.fillStyle = 'rgba(240,248,255,0.5)';
+      for (var d = 0; d < 9; d++) {
+        var dx = wx + ((d * 53 + 17) % (ww - 4 * S));
+        var dy = wy + ((d * 31 + 9) % (wh - 6 * S));
+        ctx.fillRect(Math.round(dx / S) * S, Math.round(dy / S) * S, S, S * 2);
+      }
+      ctx.restore();
+      /* 창가 번짐 */
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = 0.10;
+      ctx.fillStyle = '#DCEBF5';
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.restore();
+    }
+
+    if (scene === 'sunny' || scene === 'dawn' || scene === 'dusk') {
+      /* 햇살 먼지 */
+      for (var m = 0; m < 7; m++) {
+        var a = ts * 0.16 + m * 1.7;
+        var px = 50 + Math.sin(a * 3.1 + m) * 26;
+        var py = 12 + Math.cos(a * 2.3 + m * 1.3) * 9 + m * 1.4;
+        ctx.globalAlpha = 0.10 + 0.10 * Math.abs(Math.sin(a * 4 + m));
+        ctx.fillStyle = '#FFF6DE';
+        ctx.fillRect(Math.round(px / S) * S, Math.round(py / S) * S, S, S);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* 해금 소품: 방 안 이펙트/배지 */
+  function drawDecorFx(ctx, unlocked, t, S) {
+    var has = function (id) { return unlocked.indexOf(id) >= 0; };
+    if (has('rug')) {
+      var rg = ctx.createRadialGradient(48 * S, 46 * S, 2, 48 * S, 46 * S, 20 * S);
+      rg.addColorStop(0, 'rgba(255,240,214,0.20)');
+      rg.addColorStop(1, 'rgba(255,240,214,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(28 * S, 36 * S, 40 * S, 20 * S);
+    }
+    if (has('plant')) {
+      for (var i = 0; i < 3; i++) {
+        var a = t * 0.0009 + i * 2.1;
+        ctx.globalAlpha = 0.35 + 0.3 * Math.abs(Math.sin(a));
+        ctx.fillStyle = i % 2 ? '#BFE3A8' : '#8FC97C';
+        var lx = 8 + Math.sin(a) * 2.4, ly = 27 + Math.cos(a * 1.4) * 2.2 + i * 1.2;
+        ctx.fillRect(Math.round(lx) * S, Math.round(ly) * S, S, S * 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (has('lamp')) {
+      var lg = ctx.createRadialGradient(77 * S, 26 * S, 1, 77 * S, 26 * S, 26 * S);
+      lg.addColorStop(0, 'rgba(255,214,140,0.34)');
+      lg.addColorStop(0.5, 'rgba(255,206,130,0.14)');
+      lg.addColorStop(1, 'rgba(255,206,130,0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(52 * S, 4 * S, 44 * S, 44 * S);
+    }
+    if (has('shelf')) {
+      var sg = ctx.createRadialGradient(81 * S, 38 * S, 1, 81 * S, 38 * S, 12 * S);
+      sg.addColorStop(0, 'rgba(255,226,160,0.16)');
+      sg.addColorStop(1, 'rgba(255,226,160,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(68 * S, 28 * S, 26 * S, 22 * S);
+    }
+    if (has('frame')) {
+      var fa = t * 0.0022;
+      ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(fa));
+      ctx.fillStyle = '#FFE9AE';
+      var fx = Math.round(17 + Math.sin(fa) * 0.6), fy = Math.round(25 + Math.cos(fa) * 0.6);
+      ctx.fillRect(fx * S, fy * S, S, S * 3);
+      ctx.fillRect((fx - 1) * S, (fy + 1) * S, 3 * S, S);
+      ctx.globalAlpha = 1;
+    }
+    if (has('bunting')) {
+      var colors = ['#EFA0A0', '#F3C86A', '#8FCFC2', '#B9A6DE', '#F3A98C', '#9FD3A8'];
+      ctx.strokeStyle = 'rgba(120,96,72,0.55)';
+      ctx.lineWidth = Math.max(1, S * 0.5);
+      ctx.beginPath();
+      for (var x = 6; x <= 90; x += 1) {
+        var y = 2.4 + Math.sin((x - 6) / 84 * Math.PI) * 1.5;
+        x === 6 ? ctx.moveTo(x * S, y * S) : ctx.lineTo(x * S, y * S);
+      }
+      ctx.stroke();
+      for (var k = 0; k < 9; k++) {
+        var bx = 9 + k * 9.4;
+        var by = 3.2 + Math.sin((bx - 6) / 84 * Math.PI) * 1.5;
+        var sway = Math.sin(t * 0.0016 + k) * 0.5;
+        ctx.fillStyle = colors[k % colors.length];
+        ctx.beginPath();
+        ctx.moveTo((bx - 1.7) * S, by * S);
+        ctx.lineTo((bx + 1.7) * S, by * S);
+        ctx.lineTo((bx + sway) * S, (by + 3.1) * S);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  /* 고화질 펫 이미지: 숨쉬기·점프·쓰다듬기 연출 */
+  var PET_BASE = 27;
+  function drawPetArt(ctx, img, pet, t, S) {
+    var groundY = 48.6;
+    var px = pet.x == null ? 48 : pet.x;
+    var jump = pet.jump || 0;
+    var bob = pet.bob ? 0.45 : 0;
+    var breath = 1 + 0.013 * Math.sin(t / 620);
+    var sx = 1 / breath, sy = breath;
+    if (pet.pat) { sx *= 1.05; sy *= 0.95; }
+    var w = PET_BASE * sx, h = PET_BASE * sy;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = pet.alpha == null ? 1 : pet.alpha;
+    ctx.drawImage(img, (px - w / 2) * S, (groundY - h - jump - bob) * S, w * S, h * S);
+    ctx.restore();
+    return groundY;
+  }
+
   function Scene(canvas, opts) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.scale = (opts && opts.scale) || 4;
-    this.W = 96; this.H = 64;
+    this.W = 96; this.H = 54;
     this.setScale(this.scale);
     this.cache = null; this.cacheKey = '';
     this.spriteCache = {};
@@ -818,7 +1058,7 @@
       this.cacheKey = key;
       this.roomCanvas = document.createElement('canvas');
       this.roomCanvas.width = this.W * this.scale;
-      this.roomCanvas.height = this.H * this.scale;
+      this.roomCanvas.height = 64 * this.scale;
       var rc = this.roomCanvas.getContext('2d');
       rc.imageSmoothingEnabled = false;
       this.cache.paint(rc, 0, 0, this.scale);
@@ -827,48 +1067,53 @@
   };
   Scene.prototype.draw = function (state, t) {
     var ctx = this.ctx, S = this.scale;
-    var room = this.room(state.unlocked || []);
-    ctx.clearRect(0, 0, this.W * S, this.H * S);
-    ctx.drawImage(room, 0, 0);
+    var W = this.W * S, H = this.H * S;
+    var bg = artImage('room');
+    ctx.clearRect(0, 0, W, H);
 
-    drawOutside(ctx, t / 1000, state.scene || 'sunny', S, state.period);
-
-    var pet = state.pet || {};
-    var px = pet.x == null ? 62 : pet.x;
-    var bob = pet.bob || 0;
-    var jump = pet.jump || 0;
-    var groundY = 58;
-
-    /* 스탠드 불빛 */
-    if (state.lampOn) {
-      if (!this.glow) {
-        this.glow = ctx.createRadialGradient(88 * S, 30 * S, 2, 88 * S, 30 * S, 40 * S);
-        this.glow.addColorStop(0, 'rgba(255,222,150,0.35)');
-        this.glow.addColorStop(1, 'rgba(255,222,150,0)');
-      }
-      ctx.fillStyle = this.glow;
-      ctx.fillRect(40 * S, 0, 56 * S, 44 * S);
+    if (bg) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bg, 0, 0, W, H);
+      ctx.restore();
+      ctx.imageSmoothingEnabled = false;
+    } else {
+      ctx.drawImage(this.room(state.unlocked || []), 0, 0, W, H);
     }
 
-    ctx.fillStyle = 'rgba(120,86,52,0.16)';
-    var sw = Math.max(8, 20 - jump * 2.5);
+    drawWeather(ctx, state.scene || 'sunny', state.period || state.scene, t, S);
+    drawDecorFx(ctx, state.unlocked || [], t, S);
+
+    var pet = state.pet || {};
+    var groundY = 48.6;
+    var px = pet.x == null ? 48 : pet.x;
+    var jump = pet.jump || 0;
+
+    ctx.fillStyle = 'rgba(120,86,52,0.18)';
+    var sw = Math.max(7, 10.5 - jump * 1.6);
     ctx.beginPath();
-    ctx.ellipse(px * S, (groundY + 1) * S, sw * S, 2.8 * S, 0, 0, Math.PI * 2);
+    ctx.ellipse(px * S, (groundY + 0.4) * S, sw * S, 1.9 * S, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    var sprite = this.sprite(pet.form || 'blob', {
-      eyes: pet.eyes || 'open', tail: pet.tail || 0, bob: bob,
-      pat: pet.pat, twinkle: pet.twinkle, crack: pet.crack,
-      tilt: pet.tilt, tongue: pet.tongue, ear: pet.ear || 0, walk: pet.walk || 0
-    });
-    sprite.paint(ctx, Math.round((px - 20) * S), Math.round((groundY - 37 - bob - jump) * S), S,
-      pet.alpha == null ? 1 : pet.alpha);
+    var img = artImage(pet.form || 'blob');
+    if (img) {
+      drawPetArt(ctx, img, pet, t, S);
+    } else {
+      var sprite = this.sprite(pet.form || 'blob', {
+        eyes: pet.eyes || 'open', tail: pet.tail || 0, bob: pet.bob || 0,
+        pat: pet.pat, twinkle: pet.twinkle, crack: pet.crack,
+        tilt: pet.tilt, tongue: pet.tongue, ear: pet.ear || 0, walk: pet.walk || 0
+      });
+      sprite.paint(ctx, Math.round((px - 20) * S), Math.round((groundY - 37 - (pet.bob ? 0.45 : 0) - jump) * S), S,
+        pet.alpha == null ? 1 : pet.alpha);
+    }
 
     if (pet.sparkle) {
       for (var i = 0; i < 5; i++) {
         var a = t / 420 + i * 1.9;
-        var sx = px + Math.sin(a) * 16;
-        var sy = groundY - 20 + Math.cos(a * 1.3) * 10;
+        var sx = px + Math.sin(a) * 13;
+        var sy = groundY - 17 + Math.cos(a * 1.3) * 8;
         ctx.globalAlpha = 0.35 + 0.55 * Math.abs(Math.sin(a * 2));
         ctx.fillStyle = i % 2 ? '#FFF0B8' : '#FFFFFF';
         ctx.fillRect(Math.round(sx) * S, Math.round(sy) * S, S, S);
@@ -882,7 +1127,7 @@
   export const Pixel = {
     Surf: Surf, FORMS: FORMS, SKIN: SKIN, DECOR: DECOR, WIN: WIN,
     petSprite: petSprite, roomSurface: roomSurface, Scene: Scene,
-    sceneForMood: sceneForMood,
+    sceneForMood: sceneForMood, loadArt: loadArt, artPath: artPath, artImage: artImage, ART: ART,
     color: { mix: mix, lighten: lighten, darken: darken },
     R: R
   };

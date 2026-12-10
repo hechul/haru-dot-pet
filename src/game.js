@@ -64,10 +64,10 @@ function petState(t) {
     jumpT = (now - anim.jumpStart) / (anim.jumpUntil - anim.jumpStart);
     jump = Math.sin(jumpT * Math.PI) * 4;
   }
-  var x = 62;
+  var x = 48;
   if (now < anim.walkUntil) {
     var k = (now - anim.walkStart) / (anim.walkUntil - anim.walkStart);
-    x = 62 + Math.sin(k * Math.PI) * 14;
+    x = 48 + Math.sin(k * Math.PI) * 9;
     walking = Math.floor(now / 140) % 2;
   }
   var eyesOut = eyes;
@@ -96,7 +96,7 @@ function sceneState(t) {
 function spawnHearts(n) {
   for (var i = 0; i < n; i++) {
     particles.push({
-      kind: 'heart', x: 62 + (Math.random() - .5) * 16, y: 46 + Math.random() * 6,
+      kind: 'heart', x: 48 + (Math.random() - .5) * 14, y: 33 + Math.random() * 6,
       vy: -14 - Math.random() * 10, vx: (Math.random() - .5) * 8,
       life: 900 + Math.random() * 500, born: performance.now()
     });
@@ -105,7 +105,7 @@ function spawnHearts(n) {
 function spawnStars(n) {
   for (var i = 0; i < n; i++) {
     particles.push({
-      kind: 'star', x: 62 + (Math.random() - .5) * 30, y: 24 + Math.random() * 26,
+      kind: 'star', x: 48 + (Math.random() - .5) * 26, y: 18 + Math.random() * 20,
       vy: -4 - Math.random() * 12, vx: (Math.random() - .5) * 14,
       life: 1000 + Math.random() * 800, born: performance.now()
     });
@@ -145,7 +145,7 @@ function loop(t) {
   if (!scene) return;
   if (reducedMotion.matches) {
     const state = sceneState(t);
-    state.pet = { form: S.form, x: 62, eyes: 'open' };
+    state.pet = { form: S.form, x: 48, eyes: 'open' };
     scene.draw(state, 0);
     particles.length = 0;
   } else {
@@ -321,18 +321,13 @@ function evolveModal(id) {
   openSheet(
     '<div class="evo">' +
       '<span class="tag">' + (f.stage >= 4 ? '👑 최종 진화' : '✨ 진화!') + '</span>' +
-      '<div class="glowbox"><canvas id="evoCanvas" width="200" height="200"></canvas></div>' +
+      '<div class="glowbox"><img class="evoart" src="' + Pixel.artPath(id) + '" alt="" /></div>' +
       '<h4>' + f.name + '</h4>' +
       '<p>' + f.line + '</p>' +
     '</div>' +
     '<button class="btn primary" data-close style="width:100%">좋아, 계속 돌볼게!</button>',
     '진화'
   );
-  var c = document.getElementById('evoCanvas');
-  var ctx = c.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  var ox = 100 - 20 * 5, oy = 100 - 20 * 5;
-  Pixel.petSprite(id, { eyes: 'happy', pat: true }).paint(ctx, ox, oy, 5);
 }
 
 function showRouteChoice(after) {
@@ -340,8 +335,8 @@ function showRouteChoice(after) {
     '<h3 id="modalTitle">어떤 친구로 자라 볼까?</h3>' +
     '<p class="sub">한 번 고른 루트도 도감에서 언제든 바꿀 수 있어요.</p>' +
     '<div class="routes">' +
-      '<button class="route" data-route="cat"><canvas width="112" height="112"></canvas><b>🐱 고양이</b><span>도도하고 포근한 냥이</span></button>' +
-      '<button class="route" data-route="dog"><canvas width="112" height="112"></canvas><b>🐶 강아지</b><span>신나고 다정한 멍이</span></button>' +
+      '<button class="route" data-route="cat"><img src="' + Pixel.artPath('cat1') + '" alt="" /><b>🐱 고양이</b><span>도도하고 포근한 냥이</span></button>' +
+      '<button class="route" data-route="dog"><img src="' + Pixel.artPath('dog1') + '" alt="" /><b>🐶 강아지</b><span>신나고 다정한 멍이</span></button>' +
     '</div>' +
     '<p class="dexnote">나중에 다른 루트도 함께 자라요</p>',
     '루트 선택'
@@ -349,9 +344,6 @@ function showRouteChoice(after) {
   var btns = document.querySelectorAll('.route');
   btns.forEach(function (b) {
     var r = b.getAttribute('data-route');
-    var ctx = b.querySelector('canvas').getContext('2d');
-    ctx.imageSmoothingEnabled = false;
-    Pixel.petSprite(r === 'cat' ? 'cat1' : 'dog1', { eyes: 'open' }).paint(ctx, 0, 0, 2.8);
     b.addEventListener('click', function () {
       btns.forEach(function (x) { x.classList.remove('sel'); });
       b.classList.add('sel');
@@ -379,7 +371,7 @@ function openDex() {
     return '<button class="dex ' + (isUnlocked ? '' : 'locked') + (cur ? ' cur' : '') + '" data-form="' + id + '" ' +
       (isUnlocked ? 'aria-label="' + f.name + '로 변신"' : 'aria-label="잠긴 모습, XP ' + f.xp + '에서 해금"') + '>' +
       (isUnlocked ? '' : '<span class="lock">🔒</span>') +
-      '<canvas width="54" height="54" data-pix="' + id + '" data-lock="' + (isUnlocked ? 0 : 1) + '"></canvas>' +
+      '<img class="dexart" src="' + Pixel.artPath(id) + '" alt="" data-form-img="' + id + '" />' +
       '<b>' + (isUnlocked ? f.name : '???') + '</b>' +
       '<em>' + (isUnlocked ? (f.stage === 0 ? '태어나기 전' : 'XP ' + f.xp) : 'XP ' + f.xp) + '</em>' +
       '</button>';
@@ -403,19 +395,11 @@ function openDex() {
 
   document.querySelectorAll('.dex').forEach(function (b) {
     var id = b.getAttribute('data-form');
-    var cv = b.querySelector('canvas');
-    var ctx = cv.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
-    var locked = cv.getAttribute('data-lock') === '1';
-    var sp = Pixel.petSprite(id, { eyes: locked ? 'sleepy' : 'open' });
-    if (locked) {
-      sp.paint(ctx, 0, 0, 54 / 40, 0.16);
-      ctx.fillStyle = 'rgba(120,100,85,.45)';
-      ctx.font = '700 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('?', 27, 32);
-    } else {
-      sp.paint(ctx, 0, 0, 54 / 40);
+    var locked = b.classList.contains('locked');
+    var img = b.querySelector('.dexart');
+    if (img) {
+      img.addEventListener('load', function () { b.classList.add('art-ready'); });
+      if (img.complete) b.classList.add('art-ready');
     }
     b.addEventListener('click', function () {
       if (locked) { toast('XP ' + FORMS[id].xp + '에서 만날 수 있어요'); return; }
@@ -488,7 +472,7 @@ function openSheet(html, label) {
   if (h) h.id = 'modalTitle';
   m.classList.add('open');
   sheetOpen = label || 'sheet';
-  var first = m.querySelector('button, input');
+  var first = $('#sheetBody').querySelector('button, input') || m.querySelector('button, input');
   if (first) first.focus({ preventScroll: true });
 }
 function closeSheet() {
@@ -555,6 +539,7 @@ export async function boot() {
   const app = $('.app');
   app.inert = true;
   S = await store.load();
+  await Pixel.loadArt();
   if (rollDay(S, today())) save();
   initScene();
   bind();

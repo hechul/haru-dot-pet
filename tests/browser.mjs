@@ -23,6 +23,7 @@ try {
       page.on('pageerror', e => issues.push(e.message));
       page.on('console', m => { if (['warning', 'error'].includes(m.type())) issues.push(m.text()); });
       page.on('request', r => { if (new URL(r.url()).origin !== url) issues.push(r.url()); });
+      page.on('response', r => { if (r.status() >= 400) issues.push(r.status() + ' ' + r.url()); });
       const data = new Map();
       let sent;
       let allowShare = false;
@@ -61,6 +62,8 @@ try {
       };
       await page.goto(url);
       await page.getByText('📖 진화 도감 1/10', { exact: true }).waitFor();
+      assert.ok(await page.evaluate(() => performance.getEntriesByType('resource')
+        .filter(entry => entry.name.includes('/art/')).length >= 11), 'room and pet art requested');
       assert.equal(await page.title(), '하루도트펫');
       assert.equal(await value('#hudDay'), 'D+1');
       assert.equal(await value('#hudLv'), 'Lv.1');
@@ -88,6 +91,10 @@ try {
       if (mocked) assert.deepEqual([state().xp, state().route, state().form], [34, 'cat', 'cat1']);
       await click('#btnDex');
       assert.equal(await page.locator('.dex').count(), 10);
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('.dexart')]
+        .every(img => img.naturalWidth > 0)), 'all codex art images loaded');
+      assert.match(await page.locator('.dex.locked .dexart').first().evaluate(el => getComputedStyle(el).filter),
+        /brightness/);
       await layout();
       await click('[data-form="cat2"]');
       assert.equal(await value('#toast'), 'XP 80에서 만날 수 있어요');
