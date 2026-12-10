@@ -459,8 +459,8 @@
     var ey = cy;
     if (opts.eyes === 'blink') { s.rect(CX - 5, ey, 3, 1, k.eye); s.rect(CX + 3, ey, 3, 1, k.eye); }
     else if (opts.eyes === 'happy') {
-      s.set(CX - 5, ey + 1, k.eye); s.set(CX - 4, ey, k.eye);
-      s.set(CX + 3, ey, k.eye); s.set(CX + 4, ey + 1, k.eye);
+      s.set(CX - 6, ey + 1, k.eye); s.set(CX - 5, ey, k.eye); s.set(CX - 4, ey + 1, k.eye);
+      s.set(CX + 2, ey + 1, k.eye); s.set(CX + 3, ey, k.eye); s.set(CX + 4, ey + 1, k.eye);
     } else {
       s.round(CX - 5, ey - 2, 4, 4, 1, k.eye);
       s.round(CX + 2, ey - 2, 4, 4, 1, k.eye);

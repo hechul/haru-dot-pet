@@ -787,11 +787,13 @@
     });
 
     if (newDecor.length) {
-      setTimeout(function () {
-        var d = newDecor[newDecor.length - 1];
-        toast('새 소품 · ' + d.name + ' 해금!');
-        bubble(d.line, 2200);
-      }, 500);
+      var d0 = newDecor[newDecor.length - 1];
+      var show = function () {
+        toast('새 소품 · ' + d0.name + ' 해금!');
+        bubble(d0.line, 2200);
+      };
+      /* 모달이 떠 있으면 닫힌 뒤에 알린다 */
+      setTimeout(function () { if (sheetOpen) setTimeout(show, 900); else show(); }, 500);
     }
 
     if (newly.length) queueEvolve(newly);
@@ -993,6 +995,7 @@
   /* ---------------- 모달 ---------------- */
   function openSheet(html, label) {
     var m = $('#modal');
+    var tst = $('#toast'); if (tst) tst.classList.remove('show');
     $('#sheetBody').innerHTML = html;
     var h = document.querySelector('#sheetBody h3');
     if (h) h.id = 'modalTitle';
