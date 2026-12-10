@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { createServer, preview } from 'vite';
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' });
+const host = '127.0.0.1';
+const prod = await preview({ preview: { host, port: 4173, strictPort: true }, logLevel: 'error' });
+const mock = await createServer({
+  resolve: { alias: { '@apps-in-toss/web-framework': fileURLToPath(new URL('./sdk-fixture.js', import.meta.url)) } },
+  optimizeDeps: { exclude: ['@apps-in-toss/web-framework'] },
+  server: { host, port: 5173, strictPort: true, hmr: false },
+  logLevel: 'error',
+});
+try {
+  await mock.listen();
+  for (const width of [320, 390, 430]) {
+    for (const mocked of [false, true]) {
+      const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
+      page.setDefaultTimeout(5000);
+      const url = 'http://' + host + (mocked ? ':5173' : ':4173');
+      const issues = [];
+      page.on('pageerror', e => issues.push(e.message));
+      page.on('console', m => { if (['warning', 'error'].includes(m.type())) issues.push(m.text()); });
+      page.on('request', r => { if (new URL(r.url()).origin !== url) issues.push(r.url()); });
+      const data = new Map();
+      let sent;
+      let allowShare = false;
+      await page.exposeFunction('testRead', key => data.get(key) ?? null);
+      await page.exposeFunction('testWrite', (key, value) => data.set(key, value) && undefined);
+      await page.exposeFunction('testLink', path => {
+        assert.equal(path, 'intoss://haru-dot-pet');
+        if (!allowShare) throw Error('link unavailable');
+        return 'https://example.invalid/test-link';
+      });
+      await page.exposeFunction('testShare', message => {
+        sent = message;
+        if (!allowShare) throw Error('share unavailable');
+      });
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: {
+          async writeText(text) {
+            if (!window.allowCopy) throw Error('clipboard denied');
+            window.copied = text;
+          }
+        } });
+      });
+      const click = selector => page.locator(selector).click();
+      const value = selector => page.locator(selector).innerText();
+      const state = () => JSON.parse(data.get('harupet.state.v1'));
+      const close = async () => {
+        await page.keyboard.press('Escape');
+        await page.locator('#modal').waitFor({ state: 'hidden' });
+      };
+      const layout = async () => {
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll('button, .card, .sheet')].every(el => {
+            const box = el.getBoundingClientRect();
+            return box.left >= -1 && box.right <= innerWidth + 1;
+          })));
+      };
+      await page.goto(url);
+      await page.getByText('📖 진화 도감 1/10', { exact: true }).waitFor();
+      assert.equal(await page.title(), '하루도트펫');
+      assert.equal(await value('#hudDay'), 'D+1');
+      assert.equal(await value('#hudLv'), 'Lv.1');
+      assert.equal(await value('#decorChip'), '소품 0/6');
+      await layout();
+      const frame = () => page.locator('#scene').evaluate(c => c.toDataURL());
+      const first = await frame();
+      await page.waitForTimeout(380);
+      if (width === 320) assert.equal(await frame(), first);
+      else assert.notEqual(await frame(), first);
+      await click('[data-mood="happy"]');
+      assert.equal(await value('#xpNeed'), '6 XP');
+      assert.equal(await page.locator('[data-mood="happy"]').getAttribute('aria-pressed'), 'true');
+      await click('[data-act="water"]');
+      await page.getByRole('dialog', { name: '아기 몽글이' }).waitFor();
+      await close();
+      assert.ok(await page.locator('[data-act="water"]').isDisabled());
+      await click('[data-act="walk"]');
+      assert.equal(await value('#decorChip'), '소품 1/6');
+      await click('[data-act="rest"]');
+      await page.getByRole('dialog', { name: '어떤 친구로 자라 볼까?' }).waitFor();
+      await click('[data-route="cat"]');
+      await page.getByRole('dialog', { name: '아기냥' }).waitFor();
+      await close();
+      if (mocked) assert.deepEqual([state().xp, state().route, state().form], [34, 'cat', 'cat1']);
+      await click('#btnDex');
+      assert.equal(await page.locator('.dex').count(), 10);
+      await layout();
+      await click('[data-form="cat2"]');
+      assert.equal(await value('#toast'), 'XP 80에서 만날 수 있어요');
+      await click('[data-form="dog1"]');
+      await click('#btnSettings');
+      assert.equal(await page.locator('#notifySwitch').getAttribute('aria-checked'), 'true');
+      await page.locator('#nameInput').fill('하루');
+      await page.locator('#nameInput').press('Tab');
+      await click('#notifySwitch');
+      await close();
+      await click('#btnShare');
+      await page.locator('.share-text').waitFor();
+      assert.match(await page.locator('.share-text').inputValue(), /아기멍.*\nintoss:\/\/haru-dot-pet/);
+      await close();
+      await page.evaluate(() => { window.allowCopy = true; });
+      await click('#btnShare');
+      await page.waitForFunction(() => window.copied?.includes('intoss://haru-dot-pet'));
+      if (mocked) {
+        allowShare = true;
+        await click('#btnShare');
+        await page.getByText('공유 창을 열었어요').waitFor();
+        assert.match(sent, /아기멍/);
+        assert.ok(sent.endsWith('https://example.invalid/test-link'));
+        assert.equal(data.get('harupet.notify.v1'), '0');
+        await page.reload();
+        await page.getByText('📖 진화 도감 4/10', { exact: true }).waitFor();
+        assert.equal(await value('#footName'), '하루');
+        assert.equal(state().form, 'dog1');
+        await click('#btnSettings');
+        assert.equal(await page.locator('#notifySwitch').getAttribute('aria-checked'), 'false');
+        await close();
+        data.set('harupet.state.v1', JSON.stringify({ ...state(), xp: 234, form: 'cat3' }));
+        await page.reload();
+        await page.getByText('소품 4/6', { exact: true }).waitFor();
+        await click('#btnDex');
+        assert.equal(await page.locator('.dex.cur').getAttribute('data-form'), 'cat3');
+        await close();
+        await page.locator('#tapzone').press('Enter');
+        await page.waitForFunction(() => document.querySelector('[data-act="pet"]').classList.contains('done'));
+        assert.equal(state().pets, 1);
+        const variants = await page.evaluate(async () => {
+          const { Pixel } = await import('/src/pixel.js');
+          const canvas = document.createElement('canvas');
+          const room = new Pixel.Scene(canvas, { scale: 1 });
+          const images = new Set();
+          for (const hour of [6, 12, 17, 22]) {
+            for (const mood of ['happy', 'soso', 'tired', 'angry']) {
+              room.draw({ scene: Pixel.sceneForMood(mood, hour), period: Pixel.sceneForMood(null, hour) }, 0);
+              images.add(canvas.toDataURL());
+            }
+          }
+          return images.size;
+        });
+        assert.equal(variants, 16);
+      }
+      assert.deepEqual(issues, []);
+      console.log('PASS', width, mocked ? 'SDK fixture and restart' : 'production entry and fallbacks');
+      await page.context().close();
+    }
+  }
+} finally {
+  await browser.close();
+  await mock.close();
+  await prod.close();
+}

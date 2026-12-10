@@ -1,36 +1,21 @@
-# 하루도트펫 1단계 빌드
+# 하루도트펫 2단계 빌드 및 검증
 
-`hechul/haru-dot-pet`의 `codex/phase-1-ait-scaffold` 브랜치는 원격 `main`의 `edf34a438957c6ed440ac69d3eaac716f22aed4e`에서 시작했다. 시작 시 로컬 작업 트리는 깨끗했고, README.md, SPEC.md, 프로토타입의 HTML과 픽셀 엔진, 참조 스크린샷 7장을 확인했다.
-
-루트 진입점 `/`은 React로 `하루도트펫` 제목 하나를 표시한다. `apps-in-toss.config.ts`에는 `appName: 'haru-dot-pet'`, `webBundleDir: 'dist'`, 빈 `webView`와 권한 목록을 설정했다. [앱인토스 WebView SDK 연동 가이드](https://developers-apps-in-toss.toss.im/ai-vibe-coding/tutorials/webview)
-
-## 환경과 경로
-
-| 항목 | 검증 값 |
-| --- | --- |
-| 작업 경로 | `/workspace/haru-dot-pet` |
-| Node.js / npm | `v24.22.3` / `11.19.1` |
-| 앱인토스 Web SDK / CLI | `@apps-in-toss/web-framework@3.12.2` / `@apps-in-toss/cli@3.12.2` |
-| CLI 실행 경로 | `./node_modules/.bin/ait` |
-| React / TypeScript / Vite | `19.2.9` / `5.9.3` / `7.3.8` |
-| WebView 빌드 / AIT | `dist/` / `./haru-dot-pet.ait` |
+`codex/phase-2-pixel-pet`은 원격 1단계 커밋 `5620a7eb03426d5548c90f08b2f2e97194300bdc`에서 분기했다. 사용자 진입점은 루트 `/`이다. React 화면과 캔버스 렌더러는 저장소의 원본 도트 코드, 화면 구성, 색상, 대사를 사용한다. [1단계 빌드 기록](https://github.com/hechul/haru-dot-pet/blob/5620a7eb03426d5548c90f08b2f2e97194300bdc/BUILD.md)
 
 ## 재현
 
-브랜치의 저장소 루트에서 실행한다.
+작업 경로는 `/workspace/haru-dot-pet`, Node.js는 `v24.22.3`, npm은 `11.19.1`이다. SDK `@apps-in-toss/web-framework`와 로컬 CLI `./node_modules/.bin/ait`는 모두 `3.12.2`다.
 
 ```sh
-node --version
-npm --version
 npm ci
-./node_modules/.bin/ait --version
+npm test
 npm run build
-npm run preview -- --host 127.0.0.1 --port 3000 --strictPort
+npm run test:browser
 ```
 
-브라우저에서 `http://127.0.0.1:3000/`를 열면 된다. 개발 모드는 `npm run dev`로 실행한다. `npm ci`는 lockfile로 172개 패키지를 설치했다. 설치 중 npm이 `esbuild@0.28.2`의 설치 스크립트에 대한 `allowScripts` 경고를 출력했고, 설치와 빌드는 모두 종료 코드 0으로 완료됐다.
+`npm ci`가 173개 패키지를 설치했다. npm이 esbuild와 protobufjs의 설치 스크립트에 대해 allowScripts 경고를 냈으며 후속 타입 검사와 빌드가 성공했다. 브라우저 테스트는 Playwright Core 1.65.2, Chromium 156.0.8078.79로 실행했다. 기본 실행 파일은 `/usr/bin/chromium`이며 `CHROMIUM` 환경변수로 지정할 수 있다. 테스트 중 로컬 포트 4173, 5173을 사용한다. 직접 확인할 때는 `npm run dev`로 실행하고 브라우저에서 `http://localhost:3000/`을 연다.
 
-최종 빌드 로그에서 npm 버전 알림을 생략했다.
+## 빌드 로그
 
 ```text
 
@@ -39,57 +24,80 @@ npm run preview -- --host 127.0.0.1 --port 3000 --strictPort
 
 vite v7.3.8 building client environment for production...
 transforming...
-✓ 26 modules transformed.
+✓ 86 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                  0.36 kB │ gzip:  0.27 kB
-dist/assets/index-DTeQ8TeM.js  193.22 kB │ gzip: 60.67 kB
-✓ built in 724ms
+dist/index.html                   0.44 kB │ gzip:  0.30 kB
+dist/assets/index-NeVi9nm3.css   13.23 kB │ gzip:  3.70 kB
+dist/assets/index-CL3tyEMy.js   296.24 kB │ gzip: 96.74 kB
+✓ built in 1.05s
 │
 ◆  앱인토스 빌드가 완료되었습니다. (haru-dot-pet.ait)
 │
-●  deploymentId: 01a25f05-c46b-763d-be07-35571fc5f61a
+●  deploymentId: 01a25f0e-0bc6-7ba4-a3c5-d5d0c4567e07
 ```
 
-위 deploymentId는 로컬 빌드 로그에 기록된 값이다. CLI가 실행될 때 새 ID가 생성되므로 재빌드 시 압축 바이트 수가 달라질 수 있다.
-
-## AIT 크기와 내용
-
-Python `zipfile`로 AIT 컨테이너 내부 ZIP의 CRC를 확인하고, 임시 디렉터리에 실제로 풀어 파일 크기를 합산했다. `sources/index.html`은 `dist/index.html`과 바이트 단위로 일치했다. 압축 해제 합계는 100 MB(100,000,000바이트) 이하이다. [앱인토스 개발자 커뮤니티의 번들 한도 안내](https://techchat-apps-in-toss.toss.im/t/topic/4060)
+`dist/`는 WebView 정적 파일, `./haru-dot-pet.ait`는 패키지 출력 경로다. 위 deploymentId는 로컬 CLI가 생성한 빌드 식별자다. 실제 AIT 내부 ZIP의 CRC를 확인하고 임시 디렉터리에 추출했다. 모든 `sources/` 파일이 대응하는 `dist/` 파일과 바이트 단위로 일치했다.
 
 | 항목 | 바이트 |
 | --- | ---: |
-| `haru-dot-pet.ait` 전체 | 65,877 |
-| `bundle.json` | 557 |
-| `project-package.json` | 535 |
-| `sources/index.html` | 362 |
-| `sources/assets/index-DTeQ8TeM.js` | 193,221 |
-| 압축 해제 파일 합계 | 194,675 |
+| AIT 전체 | 106,919 |
+| bundle.json | 557 |
+| project-package.json | 657 |
+| sources/index.html | 436 |
+| sources/assets/index-CL3tyEMy.js | 296,235 |
+| sources/assets/index-NeVi9nm3.css | 13,226 |
+| 압축 해제 파일 합계 | **311,111** |
+
+파일 합계는 100,000,000바이트 이하이다. 재빌드 시 식별자와 압축 파일 크기가 달라질 수 있다.
 
 ```sh
 python3 - <<'PY'
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
-
-artifact = Path('haru-dot-pet.ait')
-with ZipFile(artifact) as archive, TemporaryDirectory() as target:
+ait = Path('haru-dot-pet.ait')
+with ZipFile(ait) as archive, TemporaryDirectory() as folder:
     assert archive.testzip() is None
-    archive.extractall(target)
-    files = sorted(p for p in Path(target).rglob('*') if p.is_file())
-    for path in files:
-        print(path.relative_to(target), path.stat().st_size)
-    total = sum(path.stat().st_size for path in files)
-    print('AIT bytes:', artifact.stat().st_size)
-    print('Extracted bytes:', total)
+    archive.extractall(folder)
+    files = sorted(p for p in Path(folder).rglob('*') if p.is_file())
+    for p in files:
+        print(p.relative_to(folder), p.stat().st_size)
+    total = sum(p.stat().st_size for p in files)
+    print('AIT / extracted bytes', ait.stat().st_size, total)
     assert total <= 100_000_000
-    assert (Path(target) / 'sources/index.html').read_bytes() == Path('dist/index.html').read_bytes()
 PY
 ```
 
-## 검증 결과
+## 테스트 결과
 
-- 자동화 테스트 스위트 0건. 빌드 중 TypeScript 타입 검사와 번들 생성은 통과했다.
-- 브라우저 스모크 1건 통과. Chromium `156.0.8078.79`와 Playwright Core `1.65.2`로 실행 중인 프로덕션 미리보기의 `/`를 390×844에서 열어 HTTP 200, 표시된 제목과 문서 제목, 본문의 유일한 텍스트가 `하루도트펫`인지 확인했다. 페이지 오류, 오류 콘솔 메시지, HTTP 4xx/5xx 응답은 없었다.
-- Chromium의 `--dump-dom` 시도는 20초에 시간 초과되어 Playwright로 전환했다. 초기 Playwright 검사에서 브라우저의 `/favicon.ico` 요청이 404를 반환했다. HTML에 빈 데이터 URL 파비콘을 지정한 뒤 다시 빌드하고 같은 진입점을 검증했다.
-- 토스 앱 내 WebView와 콘솔 QR은 이번 단계의 미검증 항목이다.
+단위 테스트 15건 통과, 건너뜀 0건. 브라우저 시나리오 6건은 320·390·430px 각각에서 프로덕션 빌드와 모의 SDK를 연결한 개발 빌드로 실행했다. 각 시나리오는 루트 진입부터 여러 화면을 조작한다. 아래 번호는 SPEC 10장의 시나리오 번호다.
+
+| 번호 | 확인 내용 | 검증 방법 |
+| --- | --- | --- |
+| 1 | D+1, Lv.1, 알, 도감 1/10, 소품 0/6 | 브라우저 첫 실행 및 초기 상태 |
+| 2 | 기분 선택, XP +4, 선택 표시, 기분 변경 시 중복 보상 방지 | 브라우저·단위 |
+| 3–4 | 물로 XP 12 달성, 아기 몽글이 진화 모달, ESC 닫기, 물 버튼 비활성 | 브라우저·단위 |
+| 5–6 | 산책으로 러그 해금, 휴식까지 XP 34, 루트 선택 모달 | 브라우저·단위 |
+| 7 | 고양이 선택, 아기냥 등장, 선택한 루트·모습 저장 | 브라우저 |
+| 8 | 도감 10칸, 잠긴 치즈냥 XP 80 안내, 해금된 아기멍으로 변신 | 브라우저 |
+| 9 | 설정의 이름·알림 변경, 알림 기본 ON과 별도 키 값 0 | 브라우저·단위 |
+| 10 | 링크 실패 시 메시지 창 시도, 복사, 직접 선택. 링크 성공 응답도 모의 검증 | 브라우저 |
+| 11 | XP 234 상태 복원 시 cat3 선택, 소품 4개, 양쪽 루트 해금 | 모의 SDK 브라우저·단위 |
+| 12 | 320·390·430px 카드·버튼·도감의 가로 경계 | 브라우저 |
+| 13 | 경고·오류 콘솔 메시지, 페이지 오류, 외부 네트워크 요청 모두 0 | 브라우저 |
+| 14 | 새로고침 후 이름·도감·알림과 변신한 모습 확인 | 모의 SDK 브라우저 |
+
+단위 검사는 쓰다듬기 12회, 물 중복 XP, 6개 소품의 경계 직전·도달 값, NaN·0·최종 단계 진행률, 읽기 지연·거부, JSON 손상, 저장 실패 후 재시도와 연속 저장 순서를 포함한다. 스프라이트 10종의 40×40 크기와 고유 픽셀, 고양이·강아지의 꼬리 3프레임, 깜빡임·귀·숨쉬기·걷기·쓰다듬기 자세의 픽셀 차이도 확인했다. 브라우저에서 시간·기분 조합 16개의 캔버스 결과를 비교했다. 일반 환경의 프레임 변화와 동작 감소 설정의 정지 프레임, 키보드로 쓰다듬기와 모달 닫기를 확인했다. 파티클의 개별 궤적과 화면 읽기 도구의 발화는 별도 측정하지 않았다.
+
+## 저장·공유와 검증 범위
+
+기기 로컬 달력의 YYYY-MM-DD로 하루를 구분한다. 어제 돌봤으면 새 날짜에 연속일을 1 늘리고, 놓친 날이 있으면 연속일을 초기화하고 애정도를 한 번 3 낮춘다. 기기 시각이 이전 날짜로 돌아간 경우 이미 지급한 일일 보상을 중복 지급하지 않도록 기존 돌보기 날짜를 유지한다. 창밖은 SPEC의 새벽 05–08시, 낮 08–16시, 노을 16–19시, 나머지 밤에 따라 기분별 풍경의 팔레트를 바꾼다.
+
+두 SDK Storage 키를 읽은 뒤에 조작을 활성화하고 변경 시점의 스냅샷을 순서대로 쓴다. 읽기가 실패하거나 4초간 응답이 없는 키는 해당 세션에서 쓰기를 보류한다. 메모리에서 플레이를 계속할 수 있고, 다음 실행에서 다시 읽는다. 알림 스위치는 기기 설정값을 저장한다.
+
+설치한 SDK 타입 선언에서 요청받은 `getTossShareLink(path)`가 제공되며 deprecated 표시가 있음을 확인했다. SDK의 새 이름은 `Share.createLink({ path })`다. 제품은 요청대로 전자를 먼저 호출한다. 실패하면 등록된 딥링크를 메시지에 담고 `Share.sendMessage({ message })`, 클립보드, 선택 가능한 텍스트 순으로 시도한다. [공식 미니앱 공유 링크 가이드](https://developers-apps-in-toss.toss.im/documentation/common/growth/share/miniapp-share-link) · [공식 메시지 공유 API](https://developers-apps-in-toss.toss.im/documentation/sdk/domains-api/share/share.sendmessage)
+
+프로덕션 브라우저 검사는 실제 SDK를 포함한 번들을 토스 호스트가 없는 Chromium에서 실행했다. 모의 SDK 검사는 테스트 서버에서만 SDK 모듈을 교체하고 프로세스 메모리에 저장한 값을 새로고침 후 복원했다. 클립보드 성공·거부는 테스트에서 제어했다. 실기기 영속성, 네이티브 공유 창, 운영 공개 링크의 수신자 측 실행은 미검증이다.
+
+초기 화면 이식에서 HTML 주석과 문자열 tabIndex 때문에 TypeScript가 TS1003·TS1382·TS2322를 보고했다. 주석을 제거하고 펫 터치 영역을 네이티브 버튼으로 옮긴 뒤 전체 설치·테스트·빌드를 다시 실행했다.
