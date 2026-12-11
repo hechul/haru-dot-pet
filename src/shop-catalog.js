@@ -1,0 +1,115 @@
+// The shop icon and the room share this master. One cell is two logical room pixels.
+// Light falls from the window (upper left); O is walnut ink, not pure black.
+export const SHOP_PALETTE = Object.freeze({
+  O: '#95714e', D: '#b18360', A: '#d5a56e', H: '#f1cf96', C: '#fff0c7',
+  T: '#6c9784', S: '#a5b997', G: '#d5d8a6', B: '#9ebfb2', P: '#dca58c',
+});
+
+// Top-left origins and envelopes in the unscaled 192×144 room. Floor items sit on
+// their shared baseline even when two sprites occupying a slot have different heights.
+// None of the envelopes touches the animal, reaction bubble, or earned souvenirs.
+export const SLOTS = Object.freeze({
+  rail:   { x: 50,  y: 16,  w: 34, h: 20, label: '창문 걸이' },
+  wall:   { x: 158, y: 22,  w: 22, h: 18, label: '오른쪽 벽' },
+  sill:   { x: 44 , y: 54,  w: 20, h: 16, label: '창턱' },
+  nook:   { x: 40,  y: 76,  w: 22, h: 24, label: '벽 아래' },
+  corner: { x: 8,   y: 94,  w: 22, h: 24, label: '왼쪽 마루' },
+  mat:    { x: 136, y: 122, w: 30, h: 14, label: '러그 옆' },
+});
+
+function item(id, name, price, description, slot, glyph) {
+  return Object.freeze({ id, name, price, description, slot, glyph: Object.freeze(glyph) });
+}
+
+export const ITEMS = Object.freeze([
+  item('button-pot', '단추 화분', 20, '창턱에 올린 단추만 한 새싹이에요.', 'sill', [
+    '.G......', 'GST..GS.', '.ST.GST.', '...TT...',
+    '..OOOO..', '.OCHHAO.', '..OHAO..', '...OO...',
+  ]),
+  item('amber-candle', '호박빛 캔들', 24, '촛불 한 점이 창가에 머물러요.', 'sill', [
+    '....H...', '...CHA..', '....D...', '..OOOO..',
+    '..OCHAO.', '..OPPAO.', '..OHAAO.', '.OOOOOO.',
+  ]),
+  item('cloud-cushion', '구름 방석', 28, '보송한 조각구름을 마루에 놓아요.', 'mat', [
+    '....OOO.......', '..OOCCHOO.....', '.OCCHHBCHOOO..', 'OCCHBBBBBBSHO.',
+    'OHBBBSBSSSTTO.', '.OTTSTSTTTOO..', '...OOOOOOO....',
+  ]),
+  item('patch-rug', '조각 러그', 32, '크림과 청록 천을 한 땀씩 이었어요.', 'mat', [
+    '...OOOOOOOOOO..', '..OHHHBBHHBBOH.', '.OHCCHBBHHBBOA.', 'HOHHBBHHBBHHOH.',
+    'AOHCBCHHBBHHOA.', 'HOOOOOOOOOOOOH.', '.A.A.A.A.A.A...',
+  ]),
+  item('leaf-planter', '둥근잎 화분', 36, '동그란 잎 사이로 햇살이 비쳐요.', 'corner', [
+    '...GG......', '..GSST.....', '...ST..GG..', '....T.GSST.',
+    '.GGS.T.TT..', '.GSSTTT....', '..ST.T.....', '..OOOOOOO..',
+    '.OCHHAAADO.', '..OHHAAOO..', '...OHADO...', '....OOO....',
+  ]),
+  item('moon-clock', '초승달 벽시계', 36, '작은 시곗바늘이 오후를 가리켜요.', 'wall', [
+    '....OOO....', '..OOHHHOO..', '.OHCCHHHAO.', '.OCCOCCCHO.',
+    '.OHCOOCCAO.', '.OHCCCCCAO.', '.OAHHCCHDO.', '..OODDDOO..', '....OOO....',
+  ]),
+  item('acorn-frame', '도토리 액자', 40, '손바닥만 한 숲을 벽에 걸어요.', 'wall', [
+    '.....O.....', '....O.O....', '..OOOOOOO..', '..OHCCCDO..',
+    '..OCSODHO..', '..OCGAAHO..', '..OHHADHO..', '..OHBBBDO..', '..OOOOOOO..',
+  ]),
+  item('umbrella-stand', '새싹 우산꽂이', 40, '비가 그치면 우산도 한숨 쉬어요.', 'nook', [
+    '...OO...O..', '..O..O.O.O.', '.....O.O...', '....T..A...',
+    '....T..A...', '...TS.HA...', '..OOOOOOO..', '..OCHHAAO..',
+    '..OCBSSAO..', '..OHBBSAO..', '...ODDDO...', '...OOOOO...',
+  ]),
+  item('star-garland', '별 가랜드', 44, '창문에 작은 황금별 세 개를 걸어요.', 'rail', [
+    'O...............O', '.DO...........OD.', '...DDO.....ODD...', '..H...DOOOD...H..',
+    '.HCH....H....HCH.', '..A....HCH....A..', '........A........',
+  ]),
+  item('reading-lamp', '독서 스탠드', 48, '책장을 넘길 만큼만 포근하게 밝혀요.', 'corner', [
+    '....OOO....', '...OCHHO...', '...OCHAO...', '..OCHHAAO..',
+    '.OCHHAAAOO.', '.OOOOOOOOO.', '.....A.....', '.....D.....',
+    '.....D.....', '....ODO....', '...OHAAO...', '..OOOOOOO..',
+  ]),
+  item('teal-curtain', '물결 커튼', 52, '청록색 리본으로 가볍게 묶었어요.', 'rail', [
+    'OOOOOOOOOOOOOO...', '.OCBBSBSTO.......', '.OHBBSSTO........', '.OBCBSTO.........',
+    '..OBBSTO.........', '...OBTO..........', '...OHAO..........', '..OBSTO..........',
+    '..OBCSTO.........', '.OOBOSOO.........',
+  ]),
+  item('pocket-bookshelf', '주머니 책장', 60, '자주 꺼내 읽는 책을 골라 꽂아요.', 'nook', [
+    '.OOOOOOOOO.', 'OHHHHHAAADO', '.OCH.OT.AO.', '.OHAPOSHAO.',
+    '.ODDPOTAAO.', '.OAAAAAADO.', '.OOOOOOOOO.', '.OS.HHOOAO.',
+    '.OBAPHSOAO.', '.OTDPHTODO.', 'OHHHHAAAADO', '.OO.....OO.',
+  ]),
+]);
+
+const byId = new Map(ITEMS.map(i => [i.id, i]));
+
+// Horizontal runs are precomputed once, not rebuilt on each animation frame.
+export const SPRITES = Object.freeze(Object.fromEntries(ITEMS.map(({ id, glyph }) => {
+  const runs = [];
+  const paths = Object.create(null);
+  glyph.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      const ink = row[x];
+      const start = x++;
+      while (x < row.length && row[x] === ink) x++;
+      if (!SHOP_PALETTE[ink]) continue;
+      const n = x - start;
+      runs.push({ x: start, y, n, ink });
+      paths[ink] = (paths[ink] || '') + `M${start} ${y}h${n}v1h-${n}z`;
+    }
+  });
+  return [id, { w: Math.max(...glyph.map(r => r.length)), h: glyph.length, runs, paths }];
+})));
+
+export function drawPlacedItems(ctx, placed) {
+  if (!placed) return;
+  const previousInk = ctx.fillStyle;
+  for (const [slot, box] of Object.entries(SLOTS)) {
+    const current = byId.get(placed[slot]);
+    if (!current || current.slot !== slot) continue;
+    const { w, h, runs } = SPRITES[current.id];
+    const x = box.x + 2 * Math.floor((box.w - 2 * w) / 4);
+    const y = box.y + box.h - 2 * h;
+    for (const run of runs) {
+      ctx.fillStyle = SHOP_PALETTE[run.ink];
+      ctx.fillRect(x + run.x * 2, y + run.y * 2, run.n * 2, 2);
+    }
+  }
+  ctx.fillStyle = previousInk;
+}

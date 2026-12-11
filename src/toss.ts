@@ -1,7 +1,8 @@
-import { getTossShareLink, Share, Storage } from '@apps-in-toss/web-framework';
+import { getTossShareLink, loadFullScreenAd, showFullScreenAd, Share, Storage } from '@apps-in-toss/web-framework';
 import { sendPetNews } from './share.js';
 
 export { Storage };
+export const rewardedAds = { loadFullScreenAd, showFullScreenAd };
 
 export function sharePet(message: string) {
   return sendPetNews(message, {

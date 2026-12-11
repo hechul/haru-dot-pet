@@ -1,4 +1,5 @@
 import { Pixel } from './pixel.js';
+import { freshEconomy, rollEconomy, grantDailyCoins, addAdCoins, restoreEconomy } from './economy.js';
 
 export const moods = { happy: '기뻐요', soso: '평온해요', tired: '지쳤어요', angry: '속상해요' };
 export const actions = { water: '물 마시기', walk: '산책', rest: '쉬기', pet: '쓰다듬기' };
@@ -38,7 +39,7 @@ export function monthDays(key) {
 
 export function fresh(date = today()) {
   return {
-    v: 2,
+    v: 3,
     name: '몽글이',
     xp: 0,
     start: date,
@@ -53,6 +54,7 @@ export function fresh(date = today()) {
     decor: [],
     notify: true,
     days: {},
+    ...freshEconomy(date),
   };
 }
 function page(s, date) {
@@ -63,6 +65,7 @@ export function rollDay(s, date) {
   if (s.lastCare !== shiftDay(date, -1)) s.streak = 0;
   s.doneDate = date;
   s.pets = 0;
+  rollEconomy(s, date);
   return true;
 }
 function gain(s, xp) {
@@ -98,6 +101,7 @@ export function saveEntry(s, date, mood, text) {
   const row = page(s, date);
   row.memo = memo;
   row.mood = mood;
+  grantDailyCoins(s, date, 'entry');
   if (!row.rewarded) {
     row.rewarded = true;
     gain(s, 10);
@@ -110,6 +114,7 @@ export function care(s, key, date = today()) {
   const row = page(s, date);
   if (row.care.includes(key)) return false;
   row.care.push(key);
+  grantDailyCoins(s, date, key);
   if (s.lastCare !== date) {
     s.streak = s.lastCare === shiftDay(date, -1) ? s.streak + 1 : 1;
     s.lastCare = date;
@@ -118,6 +123,11 @@ export function care(s, key, date = today()) {
   s.aff = Math.min(100, s.aff + 2);
   gain(s, 2);
   return true;
+}
+export function rewardAd(s, date = today()) {
+  if (!validDate(date) || date < s.doneDate) return false;
+  rollDay(s, date);
+  return addAdCoins(s, date);
 }
 export function journalStats(s, date = today()) {
   let day = s.days[date]?.memo ? date : shiftDay(date, -1);
@@ -148,7 +158,7 @@ export function goal(s) {
 export function restore(raw) {
   if (raw === null || raw === undefined) return fresh();
   const d = JSON.parse(raw);
-  if (![1, 2].includes(d?.v) || !validDate(d.doneDate) || !Number.isFinite(d.xp) || d.xp < 0)
+  if (![1, 2, 3].includes(d?.v) || !validDate(d.doneDate) || !Number.isFinite(d.xp) || d.xp < 0)
     throw Error('Invalid saved progress');
   const s = fresh(d.doneDate);
   Object.assign(s, {
@@ -160,7 +170,7 @@ export function restore(raw) {
   for (const k of ['aff', 'pets', 'streak']) if (Number.isFinite(d[k])) s[k] = d[k];
   s.lastCare = validDate(d.lastCare) ? d.lastCare : null;
   s.decor = Array.isArray(d.decor) ? d.decor.filter((x) => typeof x === 'string') : [];
-  s.unlocked = [...new Set(['egg', ...(d.unlocked || []), d.form].filter((id) => Object.hasOwn(forms, id)))];
+  s.unlocked = [...new Set(['egg', ...(Array.isArray(d.unlocked) ? d.unlocked : []), d.form].filter((id) => Object.hasOwn(forms, id)))];
   if (s.unlocked.includes(d.form)) s.form = d.form;
   if (d.v === 1) {
     const row = page(s, s.doneDate);
@@ -187,5 +197,6 @@ export function restore(raw) {
       };
     }
   }
+  restoreEconomy(s, d, validDate);
   return s;
 }

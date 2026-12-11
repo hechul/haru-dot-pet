@@ -6,16 +6,44 @@ import {
   chooseRoute,
   today,
   rollDay,
+  rewardAd,
   saveEntry,
   care,
   journalStats,
   goal,
   limit,
 } from './state.js';
-import { Storage, sharePet } from './toss';
+import { Storage, sharePet, rewardedAds } from './toss';
 import { createStore } from './storage.js';
 import { Glyph, Scene } from './art.jsx';
 import { Archive } from './archive.jsx';
+import { AdShelf, CoinIcon, Shop } from './shop.jsx';
+import { AD_COINS, AD_LIMIT, COIN_NAME, adsUsed, buyItem, toggleItem } from './economy.js';
+import { createRewardAdController } from './reward-ad.js';
+
+const adGroupId = import.meta.env.VITE_ADMOB_REWARDED_ID?.trim() || 'ait-ad-test-rewarded-id';
+
+function TodayAds({ s, date, active, onReward }) {
+  const [status, transition] = useState('loading');
+  const reward = useRef(onReward);
+  reward.current = onReward;
+  const [controller] = useState(() => createRewardAdController({
+    sdk: rewardedAds,
+    adGroupId,
+    onState: transition,
+    onReward: () => reward.current(),
+  }));
+  const used = adsUsed(s, date);
+  const capped = used >= AD_LIMIT;
+
+  useEffect(() => { controller.setCapped(capped); }, [controller, capped]);
+  useEffect(() => {
+    if (!active) return;
+    controller.mount();
+    return () => controller.unmount();
+  }, [controller, active]);
+  return <AdShelf s={s} state={status} used={used} show={controller.show} />;
+}
 
 const store = createStore(Storage);
 const lines = {
@@ -105,6 +133,7 @@ export function Diary() {
   const [status, tell] = useState(''),
     [shareText, setShareText] = useState('');
   const [reaction, react] = useState(0);
+  const [purchase, setPurchase] = useState(null);
   const model = useRef(null);
   useEffect(() => {
     let mounted = true;
@@ -131,16 +160,17 @@ export function Diary() {
       tell('');
     }
   }, [date]);
-  function update(fn, feedback) {
+  function update(fn, feedback, freshDate = false) {
     const state = model.current;
     const stamp = today();
-    if (stamp !== date) {
+    if (stamp !== date && !freshDate) {
       setDate(stamp);
       tell('날짜가 바뀌었어요. 오늘의 기록을 확인해 주세요.');
       return;
     }
+    if (freshDate && stamp !== date) setDate(stamp);
     const old = state.form;
-    if (fn(state) === false) return;
+    if (fn(state, stamp) === false) return;
     set({ ...state });
     tell(feedback);
     void store.save(state).then((saved) => {
@@ -155,6 +185,12 @@ export function Diary() {
   const row = s.days[date],
     stats = journalStats(s, date),
     next = goal(s);
+  function changeTab(nextTab) {
+    if (tab === nextTab) return;
+    setTab(nextTab);
+    tell('');
+    window.scrollTo(0, 0);
+  }
   async function share() {
     const r = await sharePet('나의 하루도트펫 ' + s.name + ' · 함께 쓴 기록 ' + stats.count + '개');
     if (r.via === 'manual') {
@@ -173,17 +209,32 @@ export function Diary() {
           <Glyph id="settings" />
         </button>
       </header>
-      <nav>
-        <button aria-current={tab === 'today' ? 'page' : undefined} onClick={() => setTab('today')}>
-          <Glyph id="pen" />
-          오늘의 일기
+      <nav className="bottom-tabs" aria-label="하루도트펫 메뉴">
+        <button aria-label="오늘의 일기" aria-current={tab === 'today' ? 'page' : undefined} onClick={() => changeTab('today')}>
+          <Glyph id="pen" size={20} />
+          오늘
         </button>
-        <button aria-current={tab === 'archive' ? 'page' : undefined} onClick={() => setTab('archive')}>
-          <Glyph id="calendar" />
-          기록 모아보기
+        <button aria-label="기록 모아보기" aria-current={tab === 'archive' ? 'page' : undefined} onClick={() => changeTab('archive')}>
+          <Glyph id="calendar" size={20} />
+          모아보기
+        </button>
+        <button aria-current={tab === 'shop' ? 'page' : undefined} onClick={() => changeTab('shop')}>
+          <Glyph id="shop" size={20} />
+          상점
         </button>
       </nav>
       {tab === 'archive' && <Archive s={s} date={date} />}
+      {tab === 'shop' && (
+        <Shop
+          s={s}
+          status={status}
+          onSelect={(item) => { setPurchase(item); open('purchase'); }}
+          onToggle={(item) => update(
+            (st) => toggleItem(st, item.id),
+            s.placed[item.slot] === item.id ? item.name + '을(를) 방에서 뺐어요.' : item.name + '을(를) 방에 두었어요.',
+          )}
+        />
+      )}
       <div className="today" hidden={tab !== 'today'}>
         <div className="dateline">
           <time>
@@ -226,7 +277,7 @@ export function Diary() {
               update((st) => care(st, 'pet', date), '오늘의 쓰다듬기를 기록했어요.');
             }}
           >
-            <Scene form={s.form} mood={row?.mood} stats={stats} reaction={reaction} />
+            <Scene form={s.form} mood={row?.mood} stats={stats} reaction={reaction} placed={s.placed} />
           </button>
           <div className="caption">
             <b>{s.name}</b>
@@ -234,6 +285,16 @@ export function Diary() {
           </div>
           {row?.memo && <blockquote>{row.memo}</blockquote>}
         </section>
+        <TodayAds
+            s={s}
+            date={date}
+            active={tab === 'today'}
+            onReward={() => update(
+              (st, stamp) => rewardAd(st, stamp),
+              COIN_NAME + ' ' + AD_COINS + '개를 받았어요.',
+              true,
+            )}
+          />
         <section>
           <header>
             <h2>펫 돌보기</h2>
@@ -277,6 +338,20 @@ export function Diary() {
           )}
         </section>
       </div>
+      {modal === 'purchase' && purchase && (
+        <Sheet title={purchase.name + ' 구매'} close={() => open('')}>
+          <p>{purchase.description}</p>
+          <p className="purchase-price"><CoinIcon size={18} /> {COIN_NAME} {purchase.price}개를 써요.</p>
+          <button
+            className="primary purchase-confirm"
+            disabled={s.coins < purchase.price || s.items.includes(purchase.id)}
+            onClick={() => {
+              update((st) => buyItem(st, purchase.id), purchase.name + ' 구매 완료! 이제 방에 둘 수 있어요.');
+              open('');
+            }}
+          >구매 확정</button>
+        </Sheet>
+      )}
       {modal === 'settings' && (
         <Sheet title="설정" close={() => open('')}>
           <label>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Pixel } from './pixel.js';
+import { drawPlacedItems } from './shop-catalog.js';
 
 // Each row is a row of square pixels. Digit 2 uses the contrasting highlight.
 const glyphs = {
@@ -15,6 +16,7 @@ const glyphs = {
   calendar: ['0100010', '1111111', '1000001', '1111111', '1020201', '1020201', '1111111'],
   settings: ['0011100', '0111110', '1100011', '1102011', '1100011', '0111110', '0011100'],
   book: ['1110111', '1211121', '1211121', '1211121', '1111111', '0001000'],
+  shop: ['0011100', '0100010', '1111111', '1200011', '1200021', '1222221', '1111111'],
   pen: ['0000011', '0000121', '0001110', '0011100', '0111000', '0110000', '1100000'],
   jar: ['0011100', '0012100', '0111110', '1102011', '1022201', '1102011', '0111110'],
   postcard: ['11111111', '12211121', '11121111', '12112111', '11111111'],
@@ -53,7 +55,7 @@ function imageFor(id) {
   }
   return images.get(name);
 }
-export function Scene({ form, mood, stats, reaction, portrait = false, decorative = false }) {
+export function Scene({ form, mood, stats, reaction, placed, portrait = false, decorative = false }) {
   const canvas = useRef(null);
   useEffect(() => {
     const ctx = canvas.current.getContext('2d');
@@ -112,6 +114,7 @@ export function Scene({ form, mood, stats, reaction, portrait = false, decorativ
             }),
           );
         }
+        if (placed) drawPlacedItems(ctx, placed);
         ctx.fillStyle = '#704d393d';
         const shadowWidth = form === 'egg' ? 26 : form === 'blob' ? 32 : 42;
         const shadowLeft = 99 - Math.floor(shadowWidth / 2);
@@ -150,12 +153,13 @@ export function Scene({ form, mood, stats, reaction, portrait = false, decorativ
     }
     frame = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(frame);
-  }, [form, mood, stats?.postcard, stats?.photo, stats?.jar, reaction, portrait]);
+  }, [form, mood, stats?.postcard, stats?.photo, stats?.jar, reaction, placed, portrait]);
   return (
     <canvas
       ref={canvas}
       width={portrait ? 64 : 192}
       height={portrait ? 64 : 144}
+      data-room-items={portrait ? undefined : Object.values(placed || {}).join(' ')}
       aria-hidden={decorative || undefined}
       aria-label={decorative ? undefined : Pixel.FORMS[form].name + (portrait ? '' : '의 방')}
     />

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fresh, shiftDay } from '../src/state.js';
+import { ITEMS, SHOP_PALETTE, SLOTS, SPRITES } from '../src/shop-catalog.js';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
 
@@ -68,6 +69,7 @@ try {
         if (!allowShare) throw Error('share unavailable');
       });
       await page.addInitScript(() => {
+        window.rewardFixture = { mode: new URL(location.href).searchParams.get('ad-fixture') || 'success', calls: [] };
         const drawImage = CanvasRenderingContext2D.prototype.drawImage;
         CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
           drawImage.call(this, source, ...args);
@@ -374,14 +376,139 @@ try {
           }
         }
       }
+      async function testShopAndAds() {
+        const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
+        const fixture = fresh(stamp);
+        fixture.coins = 175;
+        fixture.xp = 200;
+        fixture.form = 'cat1';
+        fixture.route = 'cat';
+        fixture.unlocked = ['egg', 'blob', 'cat1'];
+        fixture.days[stamp] = { memo: '창밖을 보고 마음이 편안해졌다.', mood: 'soso', rewarded: true, care: [] };
+        data.set(key, JSON.stringify(fixture));
+        await page.reload();
+        await ready();
+
+        await button('상점').click();
+        await page.getByRole('heading', { name: '방 꾸미기 상점' }).waitFor();
+        assert.equal(await page.locator('.shop-item').count(), 12);
+        await noOverflow();
+        await screenshot('haru-shop-list-390');
+
+        const sample = ['button-pot', 'patch-rug', 'star-garland'].map(id => ITEMS.find(item => item.id === id));
+        for (const item of sample) {
+          await button(item.name + ' 구매').click();
+          await page.getByRole('dialog', { name: item.name + ' 구매' }).waitFor();
+          await button('구매 확정').click();
+          await button(item.name + ' 방에 두기').click();
+          assert.equal(await button(item.name + ' 방에 두기').getAttribute('aria-pressed'), 'true');
+        }
+        const remaining = fixture.coins - sample.reduce((sum, item) => sum + item.price, 0);
+        await button('보유 3').click();
+        assert.equal(await page.locator('.shop-item').count(), 3);
+        await noOverflow();
+        await button('오늘의 일기').click();
+        await page.locator('.scene canvas').evaluate((canvas) => canvas.scrollIntoView({ block: 'center' }));
+        const placement = page.locator('.scene canvas');
+        assert.equal(await placement.getAttribute('data-room-items'), sample.map(item => item.id).join(' '));
+        await page.waitForFunction(() => document.querySelector('.scene canvas').dataset.roomAsset === 'room.png');
+        const samples = sample.map((item) => {
+          const slot = SLOTS[item.slot];
+          const sprite = SPRITES[item.id];
+          const first = sprite.runs[0];
+          const x = slot.x + 2 * Math.floor((slot.w - 2 * sprite.w) / 4) + 2 * first.x;
+          const y = slot.y + slot.h - 2 * sprite.h + 2 * first.y;
+          const ink = SHOP_PALETTE[first.ink].slice(1).match(/.{2}/g).map(hex => parseInt(hex, 16));
+          return { x, y, ink };
+        });
+        await page.waitForFunction((points) => {
+          const rendered = document.querySelector('.scene canvas');
+          const copy = document.createElement('canvas');
+          copy.width = rendered.width;
+          copy.height = rendered.height;
+          const ctx = copy.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(rendered, 0, 0);
+          return points.every(({ x, y, ink }) =>
+            ink.every((channel, i) => ctx.getImageData(x, y, 1, 1).data[i] === channel),
+          );
+        }, samples);
+        await screenshot('haru-shop-room-390');
+
+        await page.reload();
+        await ready();
+        assert.equal(await placement.getAttribute('data-room-items'), sample.map(item => item.id).join(' '));
+        assert.equal(state().coins, remaining);
+        assert.equal(state().xp, 200);
+        const adButton = button('광고 보고 별조각 받기');
+        await adButton.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+        await screenshot('haru-shop-ad-390');
+        await page.evaluate(() => { window.rewardFixture.mode = 'dismiss-only'; });
+        await adButton.click();
+        await page.waitForFunction(() => window.rewardFixture.calls.length === 3);
+        await adButton.waitFor();
+        assert.equal(state().coins, remaining);
+        await page.evaluate(() => { window.rewardFixture.mode = 'success'; });
+        for (let n = 1; n <= 3; n++) {
+          await adButton.click();
+          const name = '내 별조각 ' + (remaining + n * 10) + '개';
+          await page.locator('.ad-shelf [aria-label="' + name + '"]').waitFor();
+        }
+        await button('내일 또 만나요').waitFor();
+        assert.ok(await button('내일 또 만나요').isDisabled());
+        assert.equal(state().adCount, 3);
+        assert.equal(state().coins, remaining + 30);
+        assert.equal(state().xp, 200);
+        const calls = await page.evaluate(() => window.rewardFixture.calls);
+        assert.ok(calls.every(([, id]) => id === 'ait-ad-test-rewarded-id'));
+        assert.equal(calls.filter(([call]) => call === 'show').length, 4);
+        assert.ok(calls.every(([call], index) => call === (index % 2 ? 'show' : 'load')));
+
+        data.set(key, JSON.stringify({ ...state(), adCount: 0 }));
+        await page.reload();
+        await ready();
+        await adButton.waitFor();
+        await page.evaluate(() => { window.rewardFixture.mode = 'restricted'; });
+        await button('상점').click();
+        await button('오늘의 일기').click();
+        await page.locator('.ad-shelf').getByText('지금은 광고를 볼 수 없어요').waitFor();
+        assert.equal(await page.locator('.ad-shelf button').count(), 0);
+        await button('물 마시기').click();
+        assert.equal(state().coins, remaining + 31);
+
+        await page.clock.install();
+        await page.goto(url + '/?ad-fixture=no-fill');
+        await ready();
+        await page.locator('.ad-shelf').getByText('잠시 후 다시 시도해 주세요').waitFor();
+        await page.evaluate(() => { window.rewardFixture.mode = 'success'; });
+        await page.clock.fastForward(15001);
+        await adButton.waitFor();
+        assert.deepEqual(
+          await page.evaluate(() => window.rewardFixture.calls.map(([call]) => call)),
+          ['load', 'load'],
+        );
+        assert.equal(state().coins, remaining + 31);
+        await noOverflow();
+      }
+
+      if (mocked) await testShopAndAds();
+      else {
+        await page.locator('.ad-shelf').getByText('지금은 광고를 볼 수 없어요').waitFor();
+        await button('상점').click();
+        await page.getByRole('heading', { name: '방 꾸미기 상점' }).waitFor();
+        assert.equal(await page.locator('.shop-item').count(), 12);
+        assert.ok(await button(ITEMS[0].name + ' 구매').isDisabled());
+        await noOverflow();
+        await button('오늘의 일기').click();
+        await ready();
+      }
       await noOverflow();
       assert.deepEqual(issues, []);
       console.log(
         'PASS',
         width,
         mocked
-          ? 'mock SDK persistence, migration, evolution and share'
-          : 'production entry and SDK failure fallback',
+          ? 'mock SDK diary, shop, ad rewards, cap, errors and persistence'
+          : 'production entry, shop and no-bridge fallback',
       );
       await page.context().close();
     }
