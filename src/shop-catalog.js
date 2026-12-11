@@ -127,10 +127,11 @@ const GROUND_SLOTS = new Set(['nook', 'corner', 'mat']);
 const roomPlacements = new Map(ITEMS.map(({ id, slot }) => {
   const box = SLOTS[slot];
   const { w, h, runs } = SPRITES[id];
-  // The curtain hangs outside the left glass edge (x=49), touching the trim.
-  // The mobile and garland hang from the top of the centered rail.
-  const x = id === 'teal-curtain' ? 18 : box.x + 2 * Math.floor((box.w - 2 * w) / 4);
-  const y = slot === 'rail' ? box.y : box.y + box.h - 2 * h;
+  // Hang the same curtain glyph from the inside of both panes. It has 17
+  // cells, but only 14 opaque columns, so the lit glass stays open at center.
+  const curtain = id === 'teal-curtain';
+  const x = curtain ? 52 : box.x + 2 * Math.floor((box.w - 2 * w) / 4);
+  const y = curtain ? 18 : slot === 'rail' ? box.y : box.y + box.h - 2 * h;
   let shadow = null;
   if (GROUND_SLOTS.has(slot)) {
     const feet = runs.filter((run) => run.y === h - 1);
@@ -138,7 +139,7 @@ const roomPlacements = new Map(ITEMS.map(({ id, slot }) => {
     const right = x + 2 * Math.max(...feet.map(({ x, n }) => x + n));
     shadow = Object.freeze({ x: left - 1, y: y + 2 * h - 1, w: right - left + 4 });
   }
-  return [id, Object.freeze({ x, y, shadow })];
+  return [id, Object.freeze({ x, y, shadow, ...(curtain && { mirrorAxis: 96 }) })];
 }));
 
 export function roomItemPlacement(id) {
@@ -151,7 +152,7 @@ export function drawPlacedItems(ctx, placed) {
   for (const slot of Object.keys(SLOTS)) {
     const current = byId.get(placed[slot]);
     if (!current || current.slot !== slot) continue;
-    const { x, y, shadow } = roomItemPlacement(current.id);
+    const { x, y, shadow, mirrorAxis } = roomItemPlacement(current.id);
     if (shadow) {
       // Match the pet's walnut shadow family, but keep the 2px contact shadow lighter.
       ctx.fillStyle = '#704d3928';
@@ -160,8 +161,12 @@ export function drawPlacedItems(ctx, placed) {
       ctx.fillRect(shadow.x + 1, shadow.y + 1, shadow.w - 2, 1);
     }
     for (const run of SPRITES[current.id].runs) {
+      const left = x + run.x * 2;
+      const top = y + run.y * 2;
+      const span = run.n * 2;
       ctx.fillStyle = SHOP_PALETTE[run.ink];
-      ctx.fillRect(x + run.x * 2, y + run.y * 2, run.n * 2, 2);
+      ctx.fillRect(left, top, span, 2);
+      if (mirrorAxis !== undefined) ctx.fillRect(2 * mirrorAxis - left - span, top, span, 2);
     }
   }
   ctx.fillStyle = previousInk;

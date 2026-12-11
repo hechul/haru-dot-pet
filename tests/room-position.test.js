@@ -17,7 +17,10 @@ const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.b
 
 test('window decor hangs from new trim and all sill items rest on the ledge', () => {
   const curtain = pixels('teal-curtain');
-  assert.ok(curtain.right >= 41 && curtain.right < 49, 'curtain reaches left frame but not glass');
+  const { mirrorAxis } = roomItemPlacement('teal-curtain');
+  assert.equal(mirrorAxis, 96);
+  assert.deepEqual(curtain, { left: 52, right: 80, top: 18, bottom: 38 });
+  assert.deepEqual([2 * mirrorAxis - curtain.right, 2 * mirrorAxis - curtain.left], [112, 140]);
   for (const id of ['sun-mobile', 'star-garland']) {
     const { left, right, top } = pixels(id);
     assert.equal(top, 16);
@@ -40,7 +43,8 @@ test('all 18 room props fit without clipping or crossing other slots, the pet, o
   ];
   const props = ITEMS.map(({ id, slot }) => {
     const sprite = pixels(id);
-    const shadow = roomItemPlacement(id).shadow;
+    const { shadow, mirrorAxis } = roomItemPlacement(id);
+    if (mirrorAxis !== undefined) sprite.right = 2 * mirrorAxis - sprite.left;
     const bounds = shadow ? {
       left: Math.min(sprite.left, shadow.x),
       right: Math.max(sprite.right, shadow.x + shadow.w),
@@ -69,7 +73,7 @@ test('only floor props draw two translucent contact rows before their unchanged 
       fillRect(x, y, w, h) { rects.push([x, y, w, h, this.fillStyle]); },
     };
     drawPlacedItems(ctx, { [slot]: id });
-    const { x, y, shadow } = roomItemPlacement(id);
+    const { x, y, shadow, mirrorAxis } = roomItemPlacement(id);
     if (['nook', 'corner', 'mat'].includes(slot)) {
       assert.equal(shadow.y + 1, pixels(id).bottom);
       assert.deepEqual(rects.splice(0, 2), [
@@ -77,7 +81,13 @@ test('only floor props draw two translucent contact rows before their unchanged 
         [shadow.x + 1, shadow.y + 1, shadow.w - 2, 1, '#704d391a'],
       ]);
     } else assert.equal(shadow, null);
-    assert.equal(rects.length, SPRITES[id].runs.length);
+    if (mirrorAxis !== undefined) {
+      assert.equal(rects.length, SPRITES[id].runs.length * 2);
+      for (let i = 0; i < rects.length; i += 2) {
+        const [left, top, width, height, ink] = rects[i];
+        assert.deepEqual(rects[i + 1], [2 * mirrorAxis - left - width, top, width, height, ink]);
+      }
+    } else assert.equal(rects.length, SPRITES[id].runs.length);
     assert.equal(rects[0][0], x + 2 * SPRITES[id].runs[0].x);
     assert.equal(rects[0][1], y);
     assert.equal(rects[0][3], 2);

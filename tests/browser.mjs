@@ -25,13 +25,15 @@ if (process.env.REQUIRE_DIARY_ART === '1') {
 }
 
 function spriteSamples(id) {
-  const { x, y } = roomItemPlacement(id);
+  const { x, y, mirrorAxis } = roomItemPlacement(id);
   return SPRITES[id].runs.flatMap((run) => {
     const rgb = SHOP_PALETTE[run.ink].slice(1).match(/.{2}/g).map((hex) => parseInt(hex, 16));
-    return [
+    const points = [
       { x: x + run.x * 2, y: y + run.y * 2, rgb },
       { x: x + (run.x + run.n) * 2 - 1, y: y + run.y * 2 + 1, rgb },
     ];
+    return mirrorAxis === undefined ? points
+      : [...points, ...points.map((pt) => ({ ...pt, x: 2 * mirrorAxis - 1 - pt.x }))];
   });
 }
 
@@ -915,6 +917,12 @@ try {
             const bounds = await probe.boundingBox();
             assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, item.id);
             await noOverflow();
+            if (width === 390 && item.id === 'teal-curtain' && process.env.CURTAIN_REVIEW_PNG) {
+              await page.evaluate(() => window.scrollTo(0, 0));
+              await settle();
+              await mkdir(dirname(process.env.CURTAIN_REVIEW_PNG), { recursive: true });
+              await page.screenshot({ path: process.env.CURTAIN_REVIEW_PNG });
+            }
             if (width === 390 && process.env.POSITION_REVIEW_PNG) {
               frames.push({ slot, name: item.name, png: (await probe.screenshot()).toString('base64') });
             }
