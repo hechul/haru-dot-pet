@@ -78,7 +78,9 @@ function RouteSheet({ close, confirm, preview = false }) {
       <Sheet title="다섯 친구 미리보기" close={close} className="route-sheet">
         <p>{PET_ROUTE_XP} XP에 직접 골라요. 지금은 어떤 친구가 있는지 둘러볼 수 있어요.</p>
         <div className="route-options" aria-label="다섯 갈래">
-          {ROUTES.map((route) => <RoutePortrait key={route.id} {...route} />)}
+          {ROUTES.map((route) => (
+            <RoutePortrait key={route.id} {...route} name={route.id === 'dragon' ? '용' : route.name} />
+          ))}
         </div>
       </Sheet>
     );

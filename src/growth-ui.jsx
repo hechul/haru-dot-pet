@@ -67,7 +67,7 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onShop }) {
         <div className="growth-actions">
           {canPreview && (
             <button className="growth-preview-link" onClick={onPreview}>
-              {PET_ROUTE_XP} XP에 다섯 친구 중 하나를 골라요
+              {PET_ROUTE_XP} XP에 갈래 고르기
             </button>
           )}
           {complete && <button className="growth-shop-link" onClick={onShop}>상점 보기 <span aria-hidden="true">›</span></button>}

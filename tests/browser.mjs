@@ -95,8 +95,8 @@ try {
       const state = () => JSON.parse(data.get(key));
       const memo = page.getByRole('textbox', { name: '오늘의 한 줄' });
       const chosen = '늦은 산책에서 작은 잎을 보았다.';
-      const screenshot = async (name) => {
-        if (!process.env.REVIEW_DIR || width !== 390 || !mocked) return;
+      const screenshot = async (name, captureWidth = 390) => {
+        if (!process.env.REVIEW_DIR || width !== captureWidth || !mocked) return;
         await mkdir(process.env.REVIEW_DIR, { recursive: true });
         await page.screenshot({ path: join(process.env.REVIEW_DIR, name + '.png') });
       };
@@ -189,6 +189,14 @@ try {
           .locator('.scene canvas[data-room-asset="room.png"][data-pet-asset="egg.png"][data-nearest="true"]')
           .waitFor();
       }
+      const preview = button('30 XP에 갈래 고르기');
+      const previewLines = await preview.evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return new Set(Array.from(text.getClientRects()).filter((rect) => rect.width > 0).map((rect) => rect.top)).size;
+      });
+      assert.equal(previewLines, 1, 'growth preview link fits on one line');
+      if (width === 320 || width === 390) await screenshot('haru-mongle-growth-' + width, width);
       if (width === 390 && mocked) {
         const date = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
         const history = fresh(date);
@@ -203,12 +211,11 @@ try {
         await page.reload();
         await ready();
       }
-      await screenshot('haru-polish-growth-390');
-      const preview = button('30 XP에 다섯 친구 중 하나를 골라요');
       const beforePreview = data.get(key);
       await preview.click();
       const previewDialog = page.getByRole('dialog', {name:'다섯 친구 미리보기'});
-      assert.equal(await previewDialog.locator('.route-card').count(), 5);
+      assert.deepEqual(await previewDialog.locator('.route-card small').allTextContents(),
+        ['고양이', '강아지', '토끼', '여우', '용']);
       assert.equal(await previewDialog.getByRole('radio').count(), 0);
       await previewDialog.getByRole('button', {name:'닫기'}).click();
       assert.equal(data.get(key), beforePreview);
