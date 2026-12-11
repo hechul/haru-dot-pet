@@ -1,5 +1,5 @@
 // The rewarded placement used by the room shelf lives in one place.
-// Console: 앱인토스 > kari(112329) > 하루몽글(구 하루도트펫) > 인앱 광고 > `방꾸미기_별조각_리워드`
+// Console: 앱인토스 > kari(112329) > 하루몽글 > 인앱 광고 > `방꾸미기_별조각_리워드`
 // (created 2026-12-11, reward 별조각 10).
 //
 // Dev and the browser tests get the test placement from `.env.development`, so a

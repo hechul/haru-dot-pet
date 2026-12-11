@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { mkdir, readdir } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fresh, shiftDay } from '../src/state.js';
+import { forms, fresh, shiftDay } from '../src/state.js';
+import { ROUTES } from '../src/growth.js';
 import { ITEMS, SHOP_PALETTE, SLOTS, SPRITES } from '../src/shop-catalog.js';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
@@ -16,7 +17,7 @@ const releasedArt = [
   'room',
   'egg',
   'baby',
-  ...['cat', 'dog'].flatMap((route) => [1, 2, 3, 4].map((n) => route + n)),
+  ...ROUTES.flatMap(({ id }) => [1, 2, 3, 4].map((n) => id + n)),
 ];
 if (process.env.REQUIRE_DIARY_ART === '1') {
   assert.deepEqual(artFiles.toSorted(), releasedArt.map((id) => id + '.png').sort());
@@ -186,7 +187,7 @@ try {
       await noOverflow();
       await button('오늘의 일기').click();
       await button('도감').click();
-      assert.equal(await page.locator('.dex button').count(), 10);
+      assert.equal(await page.locator('.dex button').count(), 22);
       if (process.env.REQUIRE_DIARY_ART === '1') {
         for (const id of releasedArt.slice(1)) {
           await page.locator('.dex canvas[data-pet-asset="' + id + '.png"][data-nearest="true"]').waitFor();
@@ -274,9 +275,11 @@ try {
         const openRoute = button('함께할 갈래 고르기');
         const routeSheet = page.getByRole('dialog', { name: '함께할 갈래' });
         const confirm = button('이 갈래로 키우기');
+        const cards = routeSheet.getByRole('radio');
         const cat = routeSheet.getByRole('radio', { name: '아기냥' });
         const dog = routeSheet.getByRole('radio', { name: '아기멍' });
         await openRoute.click();
+        assert.equal(await cards.count(), 5);
         assert.ok(await confirm.isDisabled());
         await cat.click();
         assert.ok(await cat.isChecked());
@@ -305,10 +308,12 @@ try {
         const confirmBox = await confirm.boundingBox();
         assert.ok(confirmBox.y + confirmBox.height <= 844);
         if (process.env.REQUIRE_DIARY_ART === '1') {
-          await routeSheet.locator('canvas[data-pet-asset="cat1.png"]').waitFor();
-          await routeSheet.locator('canvas[data-pet-asset="dog1.png"]').waitFor();
+          for (const {id} of ROUTES) await routeSheet.locator('canvas[data-pet-asset="' + id + '1.png"]').waitFor();
         }
-        await screenshot('haru-diary-branch-390');
+        await routeSheet.getByRole('radio', { name: forms.dragon1.name }).click();
+        assert.ok(await routeSheet.getByRole('radio', { name: forms.dragon1.name }).isChecked());
+        await screenshot('haru-mongle-five-routes-390');
+        await cat.click();
         await confirm.click();
         await routeSheet.waitFor({ state: 'hidden' });
         assert.equal(await page.locator('.growth-xp').innerText(), '108 / 180 XP');
@@ -319,10 +324,11 @@ try {
         await button('도감').click();
         const dex = page.getByRole('dialog', { name: '진화 도감' });
         const locks = dex.getByRole('button', { name: '잠긴 펫', exact: true });
-        assert.equal(await locks.count(), 8);
+        assert.equal(await locks.count(), 20);
+        assert.equal(await dex.locator('.dex-group').count(), 6);
         for (const lock of await locks.all()) {
           assert.ok(await lock.isDisabled());
-          assert.match(await lock.innerText(), /^\?\?\?\s+잠김$/);
+          assert.match(await lock.innerText(), /^\?\?\?\s+(180|350|600|900) XP$/);
           const silhouette = lock.locator('canvas');
           assert.equal(await silhouette.getAttribute('aria-label'), null);
           assert.equal(await silhouette.getAttribute('aria-hidden'), 'true');
@@ -339,7 +345,10 @@ try {
             await dex.locator('canvas[data-pet-asset="' + id + '.png"]').waitFor();
           }
         }
-        await screenshot('haru-diary-locked-390');
+        if (width === 390) {
+          await dex.evaluate((el) => { el.scrollTop = 0; });
+          await screenshot('haru-mongle-dex-390');
+        }
         await page.keyboard.press('Escape');
         const completed = {
           ...choosing,
@@ -357,23 +366,80 @@ try {
           '100',
         );
         await page.getByRole('heading', { name: '모든 성장 완료' }).waitFor();
+        const newRoute = ['rabbit', 'fox', 'dragon'][[320, 390, 430].indexOf(width)];
+        data.set(key, JSON.stringify(choosing));
+        await page.reload();
+        await ready();
+        await openRoute.click();
+        const newPet = routeSheet.getByRole('radio', { name: forms[newRoute + '1'].name });
+        await newPet.click(); // Playwright scrolls the small modal to later cards as needed.
+        assert.ok(await newPet.isChecked());
+        await confirm.click();
+        await routeSheet.waitFor({ state: 'hidden' });
+        assert.equal(state().route, newRoute);
+        assert.equal(state().xp, 108);
+        const growth = page.getByRole('region', { name: '내 펫 성장' });
+        await growth.getByText('72 XP 남음', { exact: true }).waitFor();
+        await growth.getByText('앞으로 약 5일', { exact: false }).waitFor();
+        await growth.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await screenshot('haru-mongle-growth-xp-390');
+        await growth.getByRole('button', { name: '성장 가이드' }).click();
+        const guide = page.getByRole('heading', { name: '성장 가이드', exact: true });
+        await guide.waitFor();
+        const table = page.getByRole('table', { name: '전체 성장 단계' });
+        assert.equal(await table.locator('tbody tr').count(), 7);
+        assert.deepEqual(await table.locator('tbody tr td:nth-child(2)').allTextContents(),
+          ['0 XP', '40 XP', '100 XP', '180 XP', '350 XP', '600 XP', '900 XP']);
+        assert.match(await table.locator('[aria-current="step"]').innerText(), /180 XP/);
+        await page.getByText('하루 최대 18 XP.', { exact: true }).waitFor();
+        await page.getByText('한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.', { exact: false }).waitFor();
+        await noOverflow();
+        await screenshot('haru-mongle-growth-guide-390');
+        await button('기록').click();
+        await page.getByRole('heading', { name: '기록 모아보기' }).waitFor();
+
+        // Fixture only: care crosses a threshold even with no diary or mood.
+        const beforeEvolve = { ...choosing, route: newRoute, xp: 178 };
+        data.set(key, JSON.stringify(beforeEvolve));
+        await page.reload();
+        await ready();
+        await button('쉬기').click();
+        const evolved = page.getByRole('dialog', { name: '조금 더 자랐어요' });
+        await evolved.getByRole('heading', { name: forms[newRoute + '1'].name }).waitFor();
+        assert.equal(state().xp, 180);
+        assert.equal(state().form, newRoute + '1');
+        assert.equal(state().days[stamp].memo, '');
+        if (process.env.REQUIRE_DIARY_ART === '1') {
+          await evolved.locator('canvas[data-pet-asset="' + newRoute + '1.png"]').waitFor();
+        }
+        await evolved.getByRole('button', { name: '닫기' }).click();
+        assert.equal(await page.getByText('즉시 성장', { exact: false }).count(), 0);
+
         if (width === 390 && process.env.SCENE_REVIEW_DIR && process.env.REQUIRE_DIARY_ART === '1') {
           await mkdir(process.env.SCENE_REVIEW_DIR, { recursive: true });
-          const collection = fresh(stamp);
-          const allPets = releasedArt.slice(1);
-          collection.unlocked = allPets.map((id) => (id === 'baby' ? 'blob' : id));
-          data.set(key, JSON.stringify(collection));
-          await page.reload();
-          await ready();
-          for (const id of allPets) {
+          for (const { id: route, name } of ROUTES.filter(({id}) => !['cat', 'dog'].includes(id))) {
+            const stages = [1, 2, 3, 4].map((stage) => route + stage);
+            const collection = {
+              ...fresh(stamp), xp: 900, route, form: route + '4', unlocked: ['egg', 'blob', ...stages],
+            };
+            data.set(key, JSON.stringify(collection));
+            await page.reload();
+            await ready();
             await button('도감').click();
-            const portrait = page.locator('.dex canvas[data-pet-asset="' + id + '.png"]');
-            await portrait.locator('..').click();
-            const evolution = page.getByRole('dialog', { name: '조금 더 자랐어요' });
-            if (id !== 'egg') await evolution.getByRole('button', { name: '닫기' }).click();
-            await scene.locator('xpath=self::canvas[@data-pet-asset="' + id + '.png"]').waitFor();
-            await scene.screenshot({ path: join(process.env.SCENE_REVIEW_DIR, id + '.png') });
+            for (const id of stages) {
+              const tile = dex.locator('[data-form="' + id + '"]');
+              const portrait = tile.locator('canvas[data-pet-asset="' + id + '.png"]');
+              await portrait.waitFor();
+              assert.ok(await tile.isEnabled());
+              const src = await portrait.evaluate((canvas) => canvas.toDataURL('image/png'));
+              await writeFile(join(process.env.SCENE_REVIEW_DIR, id + '.png'), Buffer.from(src.split(',')[1], 'base64'));
+            }
+            await page.keyboard.press('Escape');
           }
+          const routes = ROUTES.filter(({id}) => !['cat', 'dog'].includes(id)).map(({id, name}) => ({
+            name, stages: [1,2,3,4].map(n => ({ id: id+n, ...forms[id+n] })),
+          }));
+          await writeFile(join(process.env.SCENE_REVIEW_DIR, 'routes.json'), JSON.stringify(routes));
         }
       }
       async function testShopAndAds() {
@@ -507,7 +573,7 @@ try {
         'PASS',
         width,
         mocked
-          ? 'mock SDK diary, shop, ad rewards, cap, errors and persistence'
+          ? 'mock SDK diary, five routes, XP guide, shop and ad regressions'
           : 'production entry, shop and no-bridge fallback',
       );
       await page.context().close();

@@ -80,7 +80,7 @@ export function toggleItem(s, id) {
 }
 
 export function restoreEconomy(s, d, validDate) {
-  if (d.v !== 3) {
+  if (d.v < 3) {
     // Keep progress as-is. Don't issue points for rows or care already recorded
     // before the update. A legacy mood-only row may still earn its first memo reward.
     const row = s.days[s.doneDate];

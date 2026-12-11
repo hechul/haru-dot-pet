@@ -10,13 +10,14 @@ import {
   saveEntry,
   care,
   journalStats,
-  goal,
   limit,
 } from './state.js';
 import { Storage, sharePet, rewardedAds } from './toss';
 import { createStore } from './storage.js';
 import { Glyph, Scene } from './art.jsx';
 import { Archive } from './archive.jsx';
+import { ROUTES } from './growth.js';
+import { DexGroups, GrowthCard, GrowthGuide } from './growth-ui.jsx';
 import { AdShelf, CoinIcon, Shop } from './shop.jsx';
 import { AD_COINS, AD_LIMIT, COIN_NAME, adsUsed, buyItem, toggleItem } from './economy.js';
 import { createRewardAdController } from './reward-ad.js';
@@ -54,7 +55,7 @@ const lines = {
   tired: '내 곁에서 잠깐 쉬어 가.',
   angry: '네 마음, 여기 두고 가도 돼.',
 };
-function Sheet({ title, close, children }) {
+function Sheet({ title, close, children, className }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -64,6 +65,7 @@ function Sheet({ title, close, children }) {
   return (
     <dialog
       ref={ref}
+      className={className}
       aria-labelledby="sheet-title"
       onCancel={close}
       onClick={(e) => {
@@ -82,24 +84,19 @@ function Sheet({ title, close, children }) {
     </dialog>
   );
 }
-const routeCards = [
-  { id: 'cat', form: 'cat1', intro: '조용히 곁을 지켜주는 작은 친구' },
-  { id: 'dog', form: 'dog1', intro: '반갑게 뛰어와 꼬리를 흔드는 친구' },
-];
-
 function RouteSheet({ close, confirm }) {
   const [selected, select] = useState('');
   return (
-    <Sheet title="함께할 갈래" close={close}>
+    <Sheet title="함께할 갈래" close={close} className="route-sheet">
       <form
         onSubmit={(event) => {
           event.preventDefault();
           if (selected) confirm(selected);
         }}
       >
-        <p>180 XP에 이 친구의 첫 모습이 열려요.</p>
+        <p>다섯 친구 중 하나를 골라요. 첫 모습은 180 XP에 열려요.</p>
         <fieldset className="route-options" aria-label="함께할 친구">
-          {routeCards.map(({ id, form, intro }) => (
+          {ROUTES.map(({ id, name, intro }) => (
             <label className="route-option" key={id}>
               <input
                 type="radio"
@@ -111,10 +108,10 @@ function RouteSheet({ close, confirm }) {
                 onChange={() => select(id)}
               />
               <span className="route-card">
-                <Scene portrait decorative form={form} />
-                <b id={'route-name-' + id}>{forms[form].name}</b>
+                <Scene portrait decorative form={id + '1'} />
+                <b id={'route-name-' + id}>{forms[id + '1'].name}</b>
                 <span id={'route-intro-' + id}>{intro}</span>
-                <small aria-hidden="true">{selected === id ? '✓ 선택함' : '선택하기'}</small>
+                <small aria-hidden="true">{selected === id ? '✓ 선택함' : name}</small>
               </span>
             </label>
           ))}
@@ -132,6 +129,7 @@ export function Diary() {
   const [date, setDate] = useState(today);
   const [tab, setTab] = useState('today'),
     [modal, open] = useState('');
+  const [archiveView, setArchiveView] = useState('records');
   const [status, tell] = useState(''),
     [shareText, setShareText] = useState('');
   const [reaction, react] = useState(0);
@@ -185,8 +183,11 @@ export function Diary() {
   }
   if (!s) return <main aria-busy="true">기록을 불러오는 중…</main>;
   const row = s.days[date],
-    stats = journalStats(s, date),
-    next = goal(s);
+    stats = journalStats(s, date);
+  function showGrowthGuide() {
+    setArchiveView('growth');
+    changeTab('archive');
+  }
   function changeTab(nextTab) {
     if (tab === nextTab) return;
     setTab(nextTab);
@@ -225,7 +226,16 @@ export function Diary() {
           상점
         </button>
       </nav>
-      {tab === 'archive' && <Archive s={s} date={date} />}
+      {tab === 'archive' && (
+        <>
+          <div className="archive-switch" role="group" aria-label="모아보기 메뉴">
+            <button aria-pressed={archiveView === 'records'} onClick={() => setArchiveView('records')}>기록</button>
+            <button aria-pressed={archiveView === 'growth'} onClick={() => setArchiveView('growth')}>성장 가이드</button>
+          </div>
+          <div hidden={archiveView !== 'records'}><Archive s={s} date={date} /></div>
+          {archiveView === 'growth' && <GrowthGuide s={s} />}
+        </>
+      )}
       {tab === 'shop' && (
         <Shop
           s={s}
@@ -287,6 +297,7 @@ export function Diary() {
           </div>
           {row?.memo && <blockquote>{row.memo}</blockquote>}
         </section>
+        <GrowthCard s={s} date={date} onGuide={showGrowthGuide} onDex={() => open('dex')} onRoute={() => open('route')} />
         <TodayAds
             s={s}
             date={date}
@@ -318,26 +329,6 @@ export function Diary() {
               </button>
             ))}
           </div>
-        </section>
-        <section className="growth">
-          <header>
-            <h2>{next.label}</h2>
-            <button onClick={() => open('dex')}>
-              <Glyph id="book" size={16} />
-              도감
-            </button>
-          </header>
-          <p className="growth-xp">
-            {s.xp}
-            {next.targetXp === null ? '' : ' / ' + next.targetXp} XP
-          </p>
-          <progress aria-label="성장 진행률" max="100" value={next.percent} />
-          <small>{next.days ? '매일 일기와 돌봄 두 번이면 약 ' + next.days + '일' : next.label}</small>
-          {s.xp >= 100 && !s.route && (
-            <button className="primary" onClick={() => open('route')}>
-              함께할 갈래 고르기
-            </button>
-          )}
         </section>
       </div>
       {modal === 'purchase' && purchase && (
@@ -408,42 +399,18 @@ export function Diary() {
         </Sheet>
       )}
       {modal === 'dex' && (
-        <Sheet title="진화 도감" close={() => open('')}>
-          <p>모은 모습을 눌러 변신할 수 있어요.</p>
-          <div className="dex">
-            {Object.entries(forms).map(([id, form]) => {
-              if (!s.unlocked.includes(id)) {
-                return (
-                  <button key={id} disabled aria-label="잠긴 펫">
-                    <span className="locked-portrait">
-                      <Scene portrait decorative form={id} />
-                      <span className="dex-lock">
-                        <Glyph id="lock" size={14} />
-                      </span>
-                    </span>
-                    <b>???</b>
-                    <small>잠김</small>
-                  </button>
-                );
-              }
-              return (
-                <button
-                  key={id}
-                  aria-pressed={s.form === id}
-                  onClick={() => {
-                    open('');
-                    update((st) => {
-                      st.form = id;
-                    }, form.name + ' 모습이에요.');
-                  }}
-                >
-                  <Scene portrait decorative form={id} />
-                  <b>{form.name}</b>
-                  <small>수집함</small>
-                </button>
-              );
-            })}
-          </div>
+        <Sheet title="진화 도감" close={() => open('')} className="dex-sheet">
+          <p>내 갈래의 모습을 모아 변신해요. 잠긴 칸에서 목표 XP를 볼 수 있어요.</p>
+          <DexGroups
+            s={s}
+            onForm={(id) => {
+              open('');
+              update((st) => {
+                if (!st.unlocked.includes(id)) return false;
+                st.form = id;
+              }, forms[id].name + ' 모습이에요.');
+            }}
+          />
         </Sheet>
       )}
     </main>

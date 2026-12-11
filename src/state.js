@@ -1,10 +1,14 @@
-import { Pixel } from './pixel.js';
+import { Pixel, PET_BLOB_XP, PET_ROUTE_XP, PET_ROUTES, PET_STAGE_XP } from './pixel.js';
 import { freshEconomy, rollEconomy, grantDailyCoins, addAdCoins, restoreEconomy } from './economy.js';
 
 export const moods = { happy: '기뻐요', soso: '평온해요', tired: '지쳤어요', angry: '속상해요' };
 export const actions = { water: '물 마시기', walk: '산책', rest: '쉬기', pet: '쓰다듬기' };
 export const forms = Pixel.FORMS;
 export const limit = 100;
+export const ENTRY_XP = 10;
+export const CARE_XP = 2;
+export const DAILY_MAX_XP = ENTRY_XP + CARE_XP * Object.keys(actions).length;
+const allowedRoutes = new Set(PET_ROUTES.map(({ id }) => id));
 
 export function dateKey(d) {
   return [
@@ -39,7 +43,7 @@ export function monthDays(key) {
 
 export function fresh(date = today()) {
   return {
-    v: 3,
+    v: 4,
     name: '몽글이',
     xp: 0,
     start: date,
@@ -71,14 +75,14 @@ export function rollDay(s, date) {
 function gain(s, xp) {
   const before = s.xp;
   s.xp += xp;
-  if (before < 40 && s.xp >= 40 && !s.unlocked.includes('blob')) {
+  if (before < PET_BLOB_XP && s.xp >= PET_BLOB_XP && !s.unlocked.includes('blob')) {
     s.unlocked.push('blob');
     if (s.form === 'egg') s.form = 'blob';
   }
   if (s.route) growRoute(s, before);
 }
 function growRoute(s, before = -1) {
-  for (let stage = 1; stage <= 4; stage++) {
+  for (let stage = 1; stage <= PET_STAGE_XP.length; stage++) {
     const id = s.route + stage;
     if (before < forms[id].xp && s.xp >= forms[id].xp && !s.unlocked.includes(id)) {
       s.unlocked.push(id);
@@ -87,7 +91,7 @@ function growRoute(s, before = -1) {
   }
 }
 export function chooseRoute(s, route) {
-  if (s.xp < 100 || s.route || !['dog', 'cat'].includes(route)) return false;
+  if (s.xp < PET_ROUTE_XP || s.route || !allowedRoutes.has(route)) return false;
   s.route = route;
   growRoute(s);
   return true;
@@ -104,7 +108,7 @@ export function saveEntry(s, date, mood, text) {
   grantDailyCoins(s, date, 'entry');
   if (!row.rewarded) {
     row.rewarded = true;
-    gain(s, 10);
+    gain(s, ENTRY_XP);
   }
   return true;
 }
@@ -121,7 +125,7 @@ export function care(s, key, date = today()) {
   }
   if (key === 'pet') s.pets++;
   s.aff = Math.min(100, s.aff + 2);
-  gain(s, 2);
+  gain(s, CARE_XP);
   return true;
 }
 export function rewardAd(s, date = today()) {
@@ -141,9 +145,10 @@ export function journalStats(s, date = today()) {
 }
 export function goal(s) {
   const options = [
-    { id: 'blob', xp: 40 },
-    ...(!s.route ? [{ id: 'route', xp: 100 }] : []),
-    ...[1, 2, 3, 4].map((i) => ({ id: (s.route || 'cat') + i, xp: forms[(s.route || 'cat') + i].xp })),
+    { id: 'blob', xp: PET_BLOB_XP },
+    ...(s.route
+      ? PET_STAGE_XP.map((xp, i) => ({ id: s.route + (i + 1), xp }))
+      : [{ id: 'route', xp: PET_ROUTE_XP }]),
   ];
   const next = options.find((o) => !s.unlocked.includes(o.id));
   if (!next) return { label: '모든 성장 완료', percent: 100, days: 0, targetXp: null };
@@ -158,14 +163,14 @@ export function goal(s) {
 export function restore(raw) {
   if (raw === null || raw === undefined) return fresh();
   const d = JSON.parse(raw);
-  if (![1, 2, 3].includes(d?.v) || !validDate(d.doneDate) || !Number.isFinite(d.xp) || d.xp < 0)
+  if (![1, 2, 3, 4].includes(d?.v) || !validDate(d.doneDate) || !Number.isFinite(d.xp) || d.xp < 0)
     throw Error('Invalid saved progress');
   const s = fresh(d.doneDate);
   Object.assign(s, {
     xp: d.xp,
     name: typeof d.name === 'string' && d.name.trim() ? d.name.slice(0, 8) : s.name,
     start: validDate(d.start) ? d.start : s.start,
-    route: ['cat', 'dog'].includes(d.route) ? d.route : null,
+    route: allowedRoutes.has(d.route) ? d.route : null,
   });
   for (const k of ['aff', 'pets', 'streak']) if (Number.isFinite(d[k])) s[k] = d[k];
   s.lastCare = validDate(d.lastCare) ? d.lastCare : null;

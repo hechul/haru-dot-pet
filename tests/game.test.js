@@ -223,9 +223,9 @@ test('failed writes permit retry and rapid snapshots remain ordered', async () =
   await Promise.all([first, store.save(s)]);
   assert.deepEqual(values, [10, 12]);
 });
-test('all ten fallback forms differ, with distinct tap and blink frames', () => {
+test('all 22 fallback forms differ, with distinct tap and blink frames', () => {
   const img = (id, opts) => JSON.stringify(Pixel.petSprite(id, opts).d);
-  assert.equal(new Set(Object.keys(Pixel.FORMS).map((id) => img(id))).size, 10);
+  assert.equal(new Set(Object.keys(Pixel.FORMS).map((id) => img(id))).size, 22);
   assert.notEqual(img('cat2', { eyes: 'blink' }), img('cat2'));
   assert.notEqual(img('dog2', { pat: true }), img('dog2'));
 });

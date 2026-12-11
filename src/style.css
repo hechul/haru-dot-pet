@@ -713,3 +713,276 @@ main {
   font-size: 12px;
   padding: 4px 10px;
 }
+
+/* The growth and collection views share the diary's cream and lamp-light palette. */
+.growth {
+  background: #fffcf2;
+  border-color: #d9caab;
+  padding: 13px 14px 10px;
+}
+.growth-eyebrow {
+  color: #73553a;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.015em;
+  margin: 0 0 3px;
+}
+.growth .dex-entry,
+.growth .guide-link {
+  color: #3e624d;
+  padding: 0 9px;
+  border-radius: 8px;
+}
+.growth .dex-entry {
+  background: #edecde;
+}
+.growth-reading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 8px;
+  margin: 8px 0 3px;
+}
+.growth .growth-xp {
+  margin: 0;
+  font-size: clamp(21px, 7vw, 26px);
+  letter-spacing: -0.055em;
+}
+.growth-remaining {
+  color: #634932;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: #f7edd4;
+}
+.growth-estimate {
+  color: #4e5548;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 7px;
+  word-break: keep-all;
+}
+.growth-estimate span {
+  display: block;
+  font-size: 11px;
+  color: #675e4f;
+}
+.growth footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.growth footer .primary {
+  background: #426b57;
+  color: #fffaf0;
+  justify-content: center;
+  flex: 1 0 100%;
+  margin-top: 3px;
+}
+.archive-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  margin-top: 15px;
+  border-radius: 11px;
+  gap: 4px;
+  background: #eee9da;
+}
+.archive-switch button {
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #62594b;
+}
+.archive-switch button[aria-pressed='true'] {
+  color: #385b49;
+  background: #fffaf0;
+  box-shadow: 0 1px 2px #6a583924;
+}
+.growth-guide {
+  margin-top: 12px;
+}
+.growth-guide-hero {
+  border-radius: 13px;
+  border: 1px solid #dfd0ad;
+  background: linear-gradient(120deg, #faebcd, #f0ecdc);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.growth-guide-hero h1 {
+  font-size: 28px;
+  margin: 0 0 3px;
+  color: #3e503f;
+}
+.growth-guide-hero p:not(.growth-eyebrow) {
+  color: #655745;
+  font-size: 12px;
+}
+.guide-seal {
+  flex: 0 0 39px;
+  display: grid;
+  place-items: center;
+  height: 39px;
+  border: 1px solid #c8d0b8;
+  background: #e5e9d6;
+  color: #4c6d51;
+  border-radius: 12px;
+}
+.growth-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: clamp(11px, 3.4vw, 13px);
+  font-variant-numeric: tabular-nums;
+}
+.growth-table th,
+.growth-table td {
+  text-align: left;
+  padding: 8px 6px;
+  border-bottom: 1px solid #e6dcc6;
+}
+.growth-table th {
+  font-weight: 700;
+}
+.growth-table th:first-child {
+  width: 45%;
+  word-break: keep-all;
+}
+.growth-table td:nth-child(2) {
+  white-space: nowrap;
+}
+.growth-table thead th {
+  color: #6c5d49;
+  font-size: 11px;
+  text-align: left;
+  background: #f0ebdc;
+}
+.growth-table [aria-current='step'] > * {
+  color: #355746;
+  background: #e5ebdc;
+}
+.growth-table th small {
+  display: inline-block;
+  font-size: 10px;
+  margin-left: 4px;
+  color: #375441;
+  white-space: nowrap;
+}
+.growth-table .milestone-reached {
+  color: #3d624a;
+}
+.growth-guide-note {
+  margin: 7px 0 13px;
+  color: #6a5d4d;
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+.growth-explainer {
+  border: 1px solid #e1d6bd;
+  border-radius: 12px;
+  background: #fffdf5;
+  padding: 12px 13px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #554e41;
+}
+.growth-explainer h2 {
+  color: #435a43;
+  font-size: 15px;
+}
+.growth-explainer h2:not(:first-child) {
+  margin-top: 9px;
+}
+.growth-explainer ul {
+  list-style: none;
+  margin: 4px 0 6px;
+  padding: 0;
+}
+.growth-explainer li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 2px 0;
+}
+.growth-explainer li b {
+  flex-shrink: 0;
+  color: #415e48;
+}
+.route-sheet > section,
+.dex-sheet > section {
+  padding: 12px 14px calc(13px + env(safe-area-inset-bottom));
+}
+.route-sheet p,
+.dex-sheet p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 5px 0 8px;
+}
+.route-sheet .route-options {
+  gap: 7px;
+  max-height: min(58svh, 430px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.route-sheet .route-card {
+  gap: 3px;
+  padding: 5px 3px 4px;
+}
+.route-sheet .route-card canvas {
+  width: 56px;
+}
+.route-sheet .route-card span,
+.route-sheet .route-card small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.route-sheet .route-card small {
+  padding: 2px 6px;
+}
+.dex-groups {
+  display: grid;
+  gap: 7px;
+}
+.dex-group {
+  padding: 0;
+}
+.dex-group h3 {
+  color: #5b604b;
+  font-size: 12px;
+  margin: 0 0 3px;
+}
+.dex-group .dex {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+}
+.dex-group .dex button {
+  padding: 3px 1px;
+  gap: 1px;
+  min-width: 0;
+}
+.dex-group .dex button b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.dex-group .dex button small {
+  font-size: 10px;
+}
+.dex-group .dex canvas {
+  width: 40px;
+  max-width: 100%;
+}
+.dex-group .dex-lock {
+  width: 16px;
+  height: 16px;
+}
+.dex-group .dex-lock svg {
+  width: 10px;
+  height: 10px;
+}

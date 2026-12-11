@@ -118,19 +118,45 @@
   /* ------------------------------------------------------------------ *
    * 펫 도감 정의
    * ------------------------------------------------------------------ */
+  export const PET_BLOB_XP = 40;
+  export const PET_ROUTE_XP = 100;
+  export const PET_STAGE_XP = Object.freeze([180, 350, 600, 900]);
+  export const PET_ROUTES = Object.freeze([
+    { id: 'cat', name: '고양이', intro: '느긋하게 햇살을 모으는 친구' },
+    { id: 'dog', name: '강아지', intro: '작은 모험도 신나게 떠나는 친구' },
+    { id: 'rabbit', name: '토끼', intro: '포근한 하루를 좋아하는 친구' },
+    { id: 'fox', name: '여우', intro: '활기찬 이야기를 모으는 친구' },
+    { id: 'dragon', name: '아기 용', intro: '상상으로 구름을 그리는 친구' },
+  ].map(Object.freeze));
+
   var FORMS = {
     egg:   { name: '알',          route: 'origin', stage: 0, xp: 0,   line: '아직 안에서 자고 있어요' },
-    blob:  { name: '아기 몽글이', route: 'origin', stage: 1, xp: 40,  line: '몽글몽글, 기분이 좋아' },
+    blob:  { name: '아기 몽글이', route: 'origin', stage: 1, xp: PET_BLOB_XP, line: '몽글몽글, 기분이 좋아' },
 
-    cat1:  { name: '아기냥',      route: 'cat', stage: 1, xp: 180,  line: '야옹, 반가워' },
-    cat2:  { name: '치즈냥',      route: 'cat', stage: 2, xp: 350,  line: '치즈 냄새 나? 히히' },
-    cat3:  { name: '별빛냥',      route: 'cat', stage: 3, xp: 600, line: '별빛을 모아 왔어' },
-    cat4:  { name: '왕관냥',      route: 'cat', stage: 4, xp: 900, line: '오늘도 나의 하루를 다스린다' },
+    cat1:  { name: '아기냥',      route: 'cat', stage: 1, xp: PET_STAGE_XP[0],  line: '야옹, 반가워' },
+    cat2:  { name: '치즈냥',      route: 'cat', stage: 2, xp: PET_STAGE_XP[1],  line: '치즈 냄새 나? 히히' },
+    cat3:  { name: '별빛냥',      route: 'cat', stage: 3, xp: PET_STAGE_XP[2], line: '별빛을 모아 왔어' },
+    cat4:  { name: '왕관냥',      route: 'cat', stage: 4, xp: PET_STAGE_XP[3], line: '오늘도 나의 하루를 다스린다' },
 
-    dog1:  { name: '아기멍',      route: 'dog', stage: 1, xp: 180,  line: '멍! 같이 놀자' },
-    dog2:  { name: '시바멍',      route: 'dog', stage: 2, xp: 350,  line: '산책 가자! 산책!' },
-    dog3:  { name: '구름멍',      route: 'dog', stage: 3, xp: 600, line: '구름 위를 걷는 기분이야' },
-    dog4:  { name: '왕관멍',      route: 'dog', stage: 4, xp: 900, line: '너의 하루를 지켜 줄게' }
+    dog1:  { name: '아기멍',      route: 'dog', stage: 1, xp: PET_STAGE_XP[0],  line: '멍! 같이 놀자' },
+    dog2:  { name: '시바멍',      route: 'dog', stage: 2, xp: PET_STAGE_XP[1],  line: '산책 가자! 산책!' },
+    dog3:  { name: '구름멍',      route: 'dog', stage: 3, xp: PET_STAGE_XP[2], line: '구름 위를 걷는 기분이야' },
+    dog4:  { name: '왕관멍',      route: 'dog', stage: 4, xp: PET_STAGE_XP[3], line: '너의 하루를 지켜 줄게' },
+
+    rabbit1: { name: '아기토', route: 'rabbit', stage: 1, xp: PET_STAGE_XP[0], line: '내 옆에 폭신한 자리 하나 비워 뒀어.' },
+    rabbit2: { name: '당근토', route: 'rabbit', stage: 2, xp: PET_STAGE_XP[1], line: '작은 당근 별 하나, 네 몫이야.' },
+    rabbit3: { name: '보름토', route: 'rabbit', stage: 3, xp: PET_STAGE_XP[2], line: '달이 뜨면 구름 이불을 덮자.' },
+    rabbit4: { name: '왕관토', route: 'rabbit', stage: 4, xp: PET_STAGE_XP[3], line: '오늘 하루에 달빛을 살짝 얹어 줄게.' },
+
+    fox1: { name: '아기여우', route: 'fox', stage: 1, xp: PET_STAGE_XP[0], line: '있잖아, 오늘은 어디로 가 볼까?' },
+    fox2: { name: '붉은여우', route: 'fox', stage: 2, xp: PET_STAGE_XP[1], line: '꼬리 끝에 작은 별이 따라왔어!' },
+    fox3: { name: '구름여우', route: 'fox', stage: 3, xp: PET_STAGE_XP[2], line: '폭신한 구름 발자국을 따라와 봐.' },
+    fox4: { name: '왕관여우', route: 'fox', stage: 4, xp: PET_STAGE_XP[3], line: '네가 들려준 이야기가 제일 반짝여.' },
+
+    dragon1: { name: '아기용', route: 'dragon', stage: 1, xp: PET_STAGE_XP[0], line: '아직은 날개가 손바닥만 해.' },
+    dragon2: { name: '물결용', route: 'dragon', stage: 2, xp: PET_STAGE_XP[1], line: '날개를 펴면 별빛이 물결처럼 일렁여.' },
+    dragon3: { name: '별빛용', route: 'dragon', stage: 3, xp: PET_STAGE_XP[2], line: '구름 위에서 우리만의 별을 찾았어.' },
+    dragon4: { name: '왕관용', route: 'dragon', stage: 4, xp: PET_STAGE_XP[3], line: '오늘의 상상도 하늘에 띄워 볼까?' },
   };
 
   var SKIN = {
@@ -178,11 +204,90 @@
     }
   }
 
+  const FANTASY_SKINS = {
+    rabbit: { fur: '#f6dfb9', shade: '#dba989', light: '#fff3d7', inner: '#ebaca7', eye: '#46352d', line: '#8d624a', accent: '#b17466' },
+    fox:    { fur: '#eea260', shade: '#ba6644', light: '#fff0d4', inner: '#d58570', eye: '#4a322b', line: '#8a533e', accent: '#749a8b' },
+    dragon: { fur: '#85b5a2', shade: '#5e8d80', light: '#d5e7b9', inner: '#a4c9b0', eye: '#3e3832', line: '#695f4e', accent: '#cf9e56' },
+  };
+
+  /** Render a small species-specific backup when the packaged PNG is unavailable. */
+  function fantasySprite(s, route, stage, opts) {
+    const k = FANTASY_SKINS[route];
+    const ground = G - (opts.bob ? 1 : 0);
+    const head = ground - 14 - stage;
+    const r = 6 + stage;
+    const tail = (opts.tail || 0) % 3;
+    const ear = opts.ear ? 1 : 0;
+
+    if (route === 'rabbit') {
+      s.ellipse(CX + r - 1, ground - 4 + tail, 3 + stage / 2, 3, k.light);
+      for (const side of [-1, 1]) {
+        const x = CX + side * (stage + 1) + ear;
+        s.round(x - 2, head - 9 - stage, 5, 11 + stage, 2, k.fur);
+        s.round(x - 1, head - 7 - stage, 3, 8 + stage, 1, k.inner);
+      }
+    } else if (route === 'fox') {
+      s.ellipse(CX + r - 1, ground - 4, 5 + stage / 2, 3, k.shade);
+      s.ellipse(CX + r + 2, ground - 7 + tail, 5, 3 + stage / 2, k.fur);
+      s.ellipse(CX + r + 4, ground - 9 + tail, 3, 2, k.light);
+      for (const side of [-1, 1]) {
+        const x = CX + side * (r - 3) + ear;
+        triUp(s, x, head, 7, 7 + stage, k.fur);
+        triUp(s, x, head - 1, 4, 4 + stage, k.inner);
+      }
+    } else {
+      // Tiny webbed wings behind the body, two pale horns above the brow.
+      for (const side of [-1, 1]) {
+        const left = side < 0 ? CX - r - 7 : CX + r - 2;
+        s.round(left, ground - 12 - stage - ear, 9, 7 + stage, 3, k.shade);
+        s.ellipse(left + 4, ground - 10 - stage - ear, 3, 2, k.inner);
+        triUp(s, CX + side * (r - 3), head - 1, 5, 5 + stage, k.light);
+      }
+      s.ellipse(CX + r, ground - 4 + tail, 5, 2, k.fur);
+      s.rect(CX + r + 4, ground - 7 + tail, 2, 3, k.shade);
+    }
+
+    s.ellipse(CX, ground - 5, r - 2, 5, k.shade);
+    s.ellipse(CX - 1, ground - 5, r - 3, 4, k.light);
+    s.ellipse(CX, head + 5, r, 8, k.shade);
+    s.ellipse(CX - 1, head + 4, r - 1, 7, k.fur);
+    s.rect(CX - 4, head, 4, 2, k.light);
+    s.round(CX - 5, ground - 2, 4, 3, 1, k.light);
+    s.round(CX + 2, ground - 2, 4, 3, 1, k.light);
+    drawEye(s, CX - 5 - (stage >= 3 ? 1 : 0), head + 3, opts.eyes || 'open', 1, k);
+    drawEye(s, CX + 1 + (stage >= 3 ? 1 : 0), head + 3, opts.eyes || 'open', 1, k);
+    s.rect(CX - 1, head + 8, 2, 1, k.line);
+    s.set(CX, head + 9, k.line);
+    if (opts.pat || stage >= 2) {
+      s.rect(CX - r + 1, head + 8, 3, 1, '#ebaca7');
+      s.rect(CX + r - 3, head + 8, 3, 1, '#ebaca7');
+    }
+    drawCollar(s, { ...k, collar: k.accent, jewel: '#ebbf72' }, CX, ground - 5, route);
+    if (stage === 2) {
+      star(s, CX + r + 1, head - 5, '#eec981', opts.twinkle);
+      s.set(CX - r, head - 2, '#eec981');
+    }
+    if (stage === 3) {
+      s.ellipse(CX - r + 1, ground - 6, 4, 2, '#f8e7c8');
+      s.ellipse(CX + r - 1, ground - 8, 4, 2, '#f8e7c8');
+      s.ellipse(CX + r, ground - 9, 2, 2, '#fff3d7');
+    }
+    if (stage === 4) {
+      drawCrown(s, { ...k, gold: '#efc56d', jewel: k.accent }, CX, head - 2);
+      star(s, CX + r + 3, head - 4, '#eec981', opts.twinkle);
+    }
+    s.outline(k.line);
+    return s;
+  }
+
   function petSprite(form, opts) {
     opts = opts || {};
     var s = new Surf(40, 40);
     if (form === 'egg') return eggSprite(s, opts);
     if (form === 'blob') return blobSprite(s, opts);
+    const data = FORMS[form];
+    if (!data) return eggSprite(s, opts);
+    if (Object.hasOwn(FANTASY_SKINS, data.route)) return fantasySprite(s, data.route, data.stage, opts);
 
     var k = SKIN[form];
     var st = FORMS[form].stage;
