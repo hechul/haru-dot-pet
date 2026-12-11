@@ -123,9 +123,13 @@ export function Scene({
       const resting = !portrait && !careMotion?.active && care === 'rest' && form !== 'egg';
       const idleRest = resting ? restIdleFrame(now) : null;
       const motionCare = careMotion?.active ? careMotion : idleRest;
-      const active = reactionMotion.active || Boolean(motionCare?.active);
+      const transient = Boolean(careMotion?.active);
+      const active = reactionMotion.active || transient;
       const wasActive = ctx.canvas.dataset.reacting === 'true';
-      const minFrameDelay = motionCare?.active && !reduced.matches ? 16 : active && !reduced.matches ? 32 : 100;
+      const minFrameDelay = transient && !reduced.matches ? 16
+        : idleRest && !reduced.matches ? 120
+          : active && !reduced.matches ? 32
+            : 100;
       if (
         (roomImage && !roomImage.complete) ||
         (petImage && !petImage.complete) ||
