@@ -1,83 +1,55 @@
-# 하루도트펫 · 다락방 원본 적용 최종 검수 빌드
+# 하루도트펫 일기 개편 · 코드 인계
 
-원본 PNG가 추가된 기준 커밋은 `c6499491ff454682e3ebc8dcc388acf7b6d9e671`이다. 첫 검수 후보는 `3963f03d2be53b048a36c16cfa8a3cdf5fd7c4ed`에 있다. 작업 브랜치는 `codex/haru-dot-pet-redesign`이다. 미니앱 식별자는 `haru-dot-pet`, 공유 경로는 `intoss://haru-dot-pet`, WebView 출력은 `dist/`다.
+작업 브랜치는 `codex/haru-dot-pet-diary`, 기준은 `bd7488feaffe29adbde2f74ecb62536b29fbf290`이다. 이 인계는 코드 도트 폴백으로 확인한 일기 기능이다. 출시 후보 AIT, 완성 아트 화면, 패키지 측정값은 아트 인계 뒤에 확정한다. 기존 로컬 AIT는 이전 후보의 결과물이다.
 
-## 첫 화면과 아트
+## 검증 환경과 실행
 
-첫 화면은 날짜와 펫 이름, 방 전체, 기분 네 가지, 오늘의 돌봄 순으로 읽힌다. 완료 표시와 남은 XP는 돌봄 옆에 두었다. 레벨·애정도·소품 수는 설정에 있다. 날씨는 사용자 기분과 기기 시각으로 연출한 방 분위기다. 초기 노을은 고정된 기본 색감이다.
-
-기본 방은 ChatGPT에서 직접 생성한 원본 `public/art/attic-sunset.png`를 4:3으로 표시한다. 원본은 1448×1086, 1,759,736바이트다. 프롬프트 요약은 나무 들보, 3열×2행 창, 앰버 램프, 연두색 타원 러그가 있는 빈 노을 다락방이다. 창 효과는 창틀을 제외한 유리 여섯 칸에만 그리며, 펫의 발과 그림자는 러그 중앙인 장면 높이 약 85%에 둔다.
-
-원본의 SHA-256은 `391c4b8fc691829766bd781c91bb2df76467e5b91a781de7e00d2cd3e7985e80`이다. Git의 `public/art/attic-sunset.png`, 빌드의 `dist/art/attic-sunset.png`, AIT에서 실제 추출한 `sources/art/attic-sunset.png`의 바이트가 일치한다. Chromium에서 루트 화면이 1,759,736바이트의 원본을 로드한 것도 확인했다.
-
-## 빌드와 재현
-
-저장소 루트 `/workspace/haru-dot-pet`에서 Node v24.22.3, npm 11.19.1, TypeScript 5.9.3, Vite 7.3.8, 앱인토스 SDK 및 CLI 3.12.2를 사용했다.
+Node v24.22.3, npm 11.19.1, TypeScript 5.9.3, Vite 7.3.8, 앱인토스 web-framework 3.12.2, Playwright Core 1.65.2, Chromium 156.0.8078.79. 기준 커밋과 잠금 파일이 같아 기존 설치를 재사용했다. 새 작업 디렉터리에서는 먼저 `npm ci`를 실행한다.
 
 ```sh
-npm ci
+npm test
+./node_modules/.bin/tsc --noEmit
+./node_modules/.bin/vite build
+npm run test:browser
+```
+
+| 검사 | 이 코드 인계의 결과 |
+| --- | --- |
+| Node 단위 | 19개 통과. 첫날 18 XP, 3일째 첫 진화, 하루 한 줄과 수정, 공백·잘못된 입력, 돌봄별 상한, 이전 날짜, 두 갈래의 임계값, 최종 진행률, v1 복원, 윤년·연도 경계, 기록 소품, 공유·저장 실패, 도트 프레임 |
+| TypeScript / Vite | 타입 검사 통과. 프로덕션 웹 결과물은 `dist/`. AIT 패키징 전 단계 |
+| Chromium | 320·390·430 × 프로덕션 웹 및 모의 SDK, 전체 6개 흐름. 루트에서 한 줄 작성·수정, 한글 조합 중 제출 차단, 탭 이동 후 초안, 날짜별 메모·돌봄 복원, 장면 쓰다듬기, 도감·설정, 가로 넘침 검사. 320은 동작 감소 설정 |
+| 모의 SDK 추가 확인 | 재시작 후 기록과 알림 복원, 38 XP fixture에서 진화 및 도감 변신, 이전 버전 저장·손상된 데이터 보호, 링크·공유·클립보드 실패 폴백 |
+| 네트워크 | 위 6개 흐름에서 앱 origin 밖 요청 0건. SDK 호출은 토스 기기 또는 브라우저 테스트 전용 모의 모듈에서 처리 |
+
+브라우저 기본 경로는 `/usr/bin/chromium`이다. `CHROMIUM`으로 바꿀 수 있다. 프로덕션 웹은 4173번, 테스트 전용 모의 SDK는 5173번에서 루트 경로를 연다. 테스트가 두 서버를 종료한다. 모의 SDK의 공유 전송 완료 전에 문구를 읽던 타이밍 문제를 관찰해 완료 피드백을 기다리도록 수정했다. 모의 SDK, XP fixture 및 캡처 코드는 `tests/`에 있다.
+
+## 저장 및 성장
+
+- SDK 키 `harupet.state.v1` 내부 버전이 2가 됐다. 날짜별 원장에 기분, 메모, 한 줄 보상 여부, 완료한 네 가지 돌봄 ID를 둔다. 기존 XP·이름·선택한 펫·루트·도감·돌봄 연속일을 이어간다. v1에서 오늘 기분 보상을 이미 받았으면 당일 첫 실제 메모를 추가해도 보상은 다시 주지 않는다. 과거 메모는 생성하지 않는다.
+- 현지 달력 날짜로 계산한다. 저장된 최근 날짜보다 이전 날짜에는 새 활동을 기록하지 않는다. 메모 기준 연속 기록일은 오늘 작성 전까지 어제의 연속 기록을 보여 준다. 누적 1개에 엽서, 3개에 별병, 연속 기록 3일에 사진을 표시한다.
+- 알림 키 `harupet.notify.v1` 값이 없으면 켜짐이다. 읽기 실패·시간 초과·파싱 실패한 상태 키는 해당 세션에 쓰기를 막는다. 앱에서 실패한 쓰기는 메모리에서 유지하고 사용자에게 알려 준다. 공유 문구에는 펫 이름과 기록 개수만 들어간다.
+- 한 줄 저장 +10과 네 돌봄 각각 +2로 하루 최대 18 XP다. 알에서 몽글이는 40, 갈래 선택은 100, 선택한 갈래의 네 모습은 180·350·600·900이다. 예상 남은 일수는 매일 한 줄과 돌봄 두 번(14 XP)을 전제로 올림한다.
+
+## 다음 아트 커밋의 규격
+
+| 대상 | 규격 |
+| --- | --- |
+| 방 | `public/art/diary/room.png`. 192×144 원본 격자의 4:3, 정수배 확대 가능. 전체 구도를 표시한다. 왼쪽 위 창에서 들어오는 앰버 광원 |
+| 펫 | 같은 폴더의 `egg.png`, `baby.png`, `cat1.png`–`cat4.png`, `dog1.png`–`dog4.png`. 64×64 원본 격자, 384×384 또는 512×512 투명 PNG, 파일당 150,000바이트 이하 |
+| 합성 | 192×144 캔버스 좌표에서 펫은 (64,59)에 64×64. 발은 펫 칸 하단 중앙, 방의 (96,121) 부근. 오른쪽 아래로 짧게 늘어진 그림자는 코드로 그린다. 펫 PNG에는 바닥 그림자를 굽지 않는다 |
+| 소품 | 엽서 (24,65), 별병 (147,103), 사진 (46,54) 부근을 비워 둔다. 캔버스가 기분색·말풍선 글리프와 소품을 합성한다 |
+| 예산 | 11개 그림 전체 3,000,000바이트 이하. 번들에는 사용 종료한 PNG를 포함하지 않는다 |
+
+Vite가 시작될 때 로컬 폴더의 PNG 목록을 읽는다. 아트 추가 후 서버를 다시 시작하거나 새로 빌드한다. 내부 도감 ID `blob`은 `baby.png`를 읽는다. 실제 아트가 없는 칸은 코드 도트로 그린다.
+
+## 아트 인계 후 최종 검수
+
+```sh
 npm test
 npm run build
-REVIEW_PNG=/tmp/haru-dot-pet-390.png npm run test:browser
+REQUIRE_DIARY_ART=1 REVIEW_DIR=/tmp/haru-diary-review npm run test:browser
 ```
 
-이번에는 잠금 파일과 의존성 버전을 확인하고 이전 `npm ci` 설치를 재사용했다. 새 환경에서는 위 명령으로 설치한다. 브라우저 테스트는 Chromium 156.0.8078.79와 Playwright Core 1.65.2를 사용한다. Chromium 실행 경로는 기본 `/usr/bin/chromium`이며 `CHROMIUM`으로 지정할 수 있다. 4173·5173 포트가 필요하다.
+AIT 출력 경로는 `./haru-dot-pet.ait`이다. 최종 검수에서 11개 원본 규격·용량, Git → dist → AIT 추출 파일의 경로와 SHA-256, AIT 바이트·CRC·추출 합계 100MB 이하를 확인한다. 브라우저는 루트에서 실제 방·알 PNG가 로드되었는지도 검사한다. 390px의 `01-today.png`, `02-writing.png`, `03-calendar.png`, `04-evolution.png`는 허구 일기와 테스트 진행값으로 생성된다. 완성본에서 그림자와 발, 소품 위치, 기분별 표정 및 기기 키보드가 입력창을 가리지 않는지 확인한다.
 
-```text
-
-> haru-dot-pet@0.1.0 build
-> tsc --noEmit && vite build && ait build
-
-vite v7.3.8 building client environment for production...
-transforming...
-✓ 86 modules transformed.
-rendering chunks...
-computing gzip size...
-dist/index.html                   0.44 kB │ gzip:  0.30 kB
-dist/assets/index-Fvap-sBJ.css   17.77 kB │ gzip:  5.02 kB
-dist/assets/index-Crp6zr5t.js   296.71 kB │ gzip: 97.42 kB
-✓ built in 1.05s
-│
-◆  앱인토스 빌드가 완료되었습니다. (haru-dot-pet.ait)
-│
-●  deploymentId: 01a25ff1-1b22-779a-8065-891717cc95a6
-```
-
-## 패키지 검증
-
-| 항목 | 결과 |
-| --- | ---: |
-| `./haru-dot-pet.ait` | 3,342,556바이트 |
-| 압축 해제된 일반 파일 17개 합계 | 3,706,893바이트 |
-| 100MB 한도 | 통과 |
-
-이 빌드의 AIT SHA-256은 `d1bf83d3810d6c781003cd143a36a1d8a7f29e73307add29561345623734c234`이다. 빌드마다 ID가 달라진다. CRC 확인 후 임시 디렉터리에 실제로 압축을 풀고 모든 `sources/` 파일을 `dist/`와 비교했다.
-
-```sh
-sha256sum haru-dot-pet.ait public/art/attic-sunset.png dist/art/attic-sunset.png
-python3 - <<'PY'
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from zipfile import ZipFile
-ait = Path('haru-dot-pet.ait')
-with ZipFile(ait) as z, TemporaryDirectory() as tmp:
-    assert z.testzip() is None
-    z.extractall(tmp)
-    files = [p for p in Path(tmp).rglob('*') if p.is_file()]
-    total = sum(p.stat().st_size for p in files)
-    assert total <= 100_000_000
-    src = Path(tmp) / 'sources'
-    for p in files:
-        if p.is_relative_to(src):
-            assert p.read_bytes() == (Path('dist') / p.relative_to(src)).read_bytes()
-    print(len(files), ait.stat().st_size, total)
-PY
-```
-
-## 테스트 및 실기 검수
-
-- 단위 16건 통과. 기존 v1 진행 복원, 저장된 도감 ID·선택한 모습·XP·이름·오늘 돌봄 복원, 알림 키 부재 시 ON, 기분 중복 보상, 돌봄 제한, 해금·진행률·날짜 전환, 저장 실패와 지연된 읽기, 픽셀 프레임을 검사한다. 읽지 못했거나 파싱에 실패한 상태 키는 해당 세션에서 쓰기를 보류한다.
-- Chromium 6건 통과. 320·390·430px 각각에서 실제 SDK를 포함한 프로덕션 진입점과 테스트 전용 모의 SDK 진입점을 조작한다. 첫 화면의 기분·돌봄 터치 범위, 진행·진화·도감 변신, 설정, 키보드 조작, 동작 감소, 복사 및 직접 선택 폴백을 확인한다. 모의 SDK에서는 새로고침 후 저장값 복원과 공유 메시지 전달을 확인한다. 검증 중 외부 요청은 0건이다.
-- 기분 4종×시간대 4종의 차이와 별밤·빗방울 프레임 사이의 픽셀 변화가 유리 경계 안에만 있는지 확인했다.
-- 390×844 첫 화면을 캡처해 방 전체, 러그 위 펫 위치와 창틀을 확인했다. 320·390·430px에서 기분 선택과 네 가지 돌봄 버튼이 첫 화면에 있으며 터치 높이가 각각 44px 이상임을 검증했다.
-- 실기 검수 담당자는 토스 헤더·기기별 안전 영역, 기존 설치에서 업데이트한 뒤 실제 SDK 저장값 복원, 앱 종료 후 기록 유지, 네이티브 공유 창과 수신자의 공개 링크 열기를 확인해야 한다. 이번 검증은 Chromium과 모의 SDK까지다.
+토스 실기기 검수에는 네이티브 헤더·안전 영역, 기존 설치 업데이트 후 SDK 데이터 복원 및 앱 종료 후 일기 유지, 네이티브 공유 창과 공개 링크 열기가 남아 있다.

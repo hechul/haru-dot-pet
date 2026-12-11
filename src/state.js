@@ -1,119 +1,190 @@
-import { Pixel } from "./pixel.js";
+import { Pixel } from './pixel.js';
 
-function ymd(d) {
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+export const moods = { happy: '기뻐요', soso: '평온해요', tired: '지쳤어요', angry: '속상해요' };
+export const actions = { water: '물 마시기', walk: '산책', rest: '쉬기', pet: '쓰다듬기' };
+export const forms = Pixel.FORMS;
+export const limit = 100;
+
+export function dateKey(d) {
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-');
 }
-export function today() { return ymd(new Date()); }
-export function dayDiff(a, b) {
-  var A = new Date(a + 'T00:00:00'), B = new Date(b + 'T00:00:00');
-  return Math.round((B - A) / 86400000);
+export const today = () => dateKey(new Date());
+function localDate(key) {
+  return new Date(key + 'T12:00:00');
+}
+function validDate(key) {
+  return typeof key === 'string' && /^\d{4}-\d\d-\d\d$/.test(key) && dateKey(localDate(key)) === key;
+}
+export function shiftDay(key, count) {
+  const day = localDate(key);
+  day.setDate(day.getDate() + count);
+  return dateKey(day);
+}
+export function monthStart(key, delta = 0) {
+  const day = localDate(key);
+  return dateKey(new Date(day.getFullYear(), day.getMonth() + delta, 1, 12));
+}
+export function monthDays(key) {
+  const first = monthStart(key);
+  const end = monthStart(key, 1);
+  const days = Array(localDate(first).getDay()).fill(null);
+  for (let day = first; day < end; day = shiftDay(day, 1)) days.push(day);
+  return days;
 }
 
 export function fresh(date = today()) {
   return {
-    v: 1, name: '몽글이', start: date, xp: 0, aff: 10,
-    mood: null, moodDate: null, form: 'egg', route: null,
-    unlocked: ['egg'], decor: [],
-    doneDate: date, done: {},
-    streak: 0, lastCare: null,
-    notify: true, pets: 0, seenRoute: false
+    v: 2,
+    name: '몽글이',
+    xp: 0,
+    start: date,
+    doneDate: date,
+    route: null,
+    form: 'egg',
+    unlocked: ['egg'],
+    streak: 0,
+    lastCare: null,
+    aff: 10,
+    pets: 0,
+    decor: [],
+    notify: true,
+    days: {},
   };
 }
-
-const xpGain = { water: 8, walk: 12, rest: 10, pet: 6 };
-const affection = { water: 5, walk: 7, rest: 5, pet: 1.2 };
-const moods = ['happy', 'soso', 'tired', 'angry'];
-
-export function rollDay(state, date) {
-  if (date <= state.doneDate) return false;
-  if (dayDiff(state.lastCare, date) === 1) {
-    state.streak += 1;
-  } else {
-    state.streak = 0;
-    state.aff = Math.max(0, state.aff - 3);
+function page(s, date) {
+  return (s.days[date] ??= { memo: '', mood: null, rewarded: false, care: [] });
+}
+export function rollDay(s, date) {
+  if (date <= s.doneDate) return false;
+  if (s.lastCare !== shiftDay(date, -1)) s.streak = 0;
+  s.doneDate = date;
+  s.pets = 0;
+  return true;
+}
+function gain(s, xp) {
+  const before = s.xp;
+  s.xp += xp;
+  if (before < 40 && s.xp >= 40 && !s.unlocked.includes('blob')) {
+    s.unlocked.push('blob');
+    if (s.form === 'egg') s.form = 'blob';
   }
-  state.doneDate = date;
-  state.done = {};
-  state.pets = 0;
-  state.mood = null;
+  if (s.route) growRoute(s, before);
+}
+function growRoute(s, before = -1) {
+  for (let stage = 1; stage <= 4; stage++) {
+    const id = s.route + stage;
+    if (before < forms[id].xp && s.xp >= forms[id].xp && !s.unlocked.includes(id)) {
+      s.unlocked.push(id);
+      if (forms[s.form].xp < forms[id].xp) s.form = id;
+    }
+  }
+}
+export function chooseRoute(s, route) {
+  if (s.xp < 100 || s.route || !['dog', 'cat'].includes(route)) return false;
+  s.route = route;
+  growRoute(s);
   return true;
 }
-
-export function care(state, key) {
-  if (!Object.hasOwn(xpGain, key)) return false;
-  if (key === 'pet' ? state.pets >= 12 : state.done[key]) return false;
-  if (!state.done[key]) state.xp += xpGain[key];
-  if (key === 'pet') state.pets++;
-  state.done[key] = true;
-  state.aff = Math.min(100, state.aff + affection[key]);
-  state.lastCare = state.doneDate;
-  state.streak = Math.max(1, state.streak);
+export function saveEntry(s, date, mood, text) {
+  if (typeof text !== 'string') return false;
+  const memo = text.trim();
+  if (!validDate(date) || date < s.doneDate || !Object.hasOwn(moods, mood) || !memo || memo.length > limit)
+    return false;
+  rollDay(s, date);
+  const row = page(s, date);
+  row.memo = memo;
+  row.mood = mood;
+  if (!row.rewarded) {
+    row.rewarded = true;
+    gain(s, 10);
+  }
   return true;
 }
-
-export function recordMood(state, mood, date) {
-  if (!moods.includes(mood)) return false;
-  state.mood = mood;
-  if (state.moodDate >= date) return false;
-  state.moodDate = date;
-  state.xp += 4;
-  state.aff = Math.min(100, state.aff + 3);
+export function care(s, key, date = today()) {
+  if (!validDate(date) || date < s.doneDate || !Object.hasOwn(actions, key)) return false;
+  rollDay(s, date);
+  const row = page(s, date);
+  if (row.care.includes(key)) return false;
+  row.care.push(key);
+  if (s.lastCare !== date) {
+    s.streak = s.lastCare === shiftDay(date, -1) ? s.streak + 1 : 1;
+    s.lastCare = date;
+  }
+  if (key === 'pet') s.pets++;
+  s.aff = Math.min(100, s.aff + 2);
+  gain(s, 2);
   return true;
 }
-
-export function unlockRewards(state) {
-  const newly = Object.keys(Pixel.FORMS).filter(id =>
-    Pixel.FORMS[id].xp <= state.xp && !state.unlocked.includes(id));
-  const newDecor = Pixel.DECOR.filter(item =>
-    item.xp <= state.xp && !state.decor.includes(item.id));
-  state.unlocked.push(...newly);
-  state.decor.push(...newDecor.map(item => item.id));
-  return { newly, newDecor };
+export function journalStats(s, date = today()) {
+  let day = s.days[date]?.memo ? date : shiftDay(date, -1);
+  let streak = 0;
+  while (s.days[day]?.memo) {
+    streak++;
+    day = shiftDay(day, -1);
+  }
+  const count = Object.values(s.days).filter((row) => row.memo).length;
+  return { count, streak, postcard: count >= 1, jar: count >= 3, photo: streak >= 3 };
 }
-
-export function progress(value, route) {
-  const xp = Number.isFinite(value) ? Math.max(0, value) : 0;
-  const forms = Object.values(Pixel.FORMS)
-    .filter(f => f.route === 'origin' || f.route === (route || 'cat'))
-    .sort((a, b) => a.xp - b.xp);
-  const index = forms.findIndex(form => form.xp > xp);
-  if (index < 0) return { target: null, remaining: 0, percent: 100 };
-  const next = forms[index];
-  const prev = forms[index - 1]?.xp ?? 0;
+export function goal(s) {
+  const options = [
+    { id: 'blob', xp: 40 },
+    ...(!s.route ? [{ id: 'route', xp: 100 }] : []),
+    ...[1, 2, 3, 4].map((i) => ({ id: (s.route || 'cat') + i, xp: forms[(s.route || 'cat') + i].xp })),
+  ];
+  const next = options.find((o) => !s.unlocked.includes(o.id));
+  if (!next) return { label: '모든 성장 완료', percent: 100, days: 0 };
   return {
-    target: !route && next.route !== 'origin' ? '고양이/강아지' : next.name,
-    remaining: next.xp - xp,
-    percent: 100 * (xp - prev) / (next.xp - prev)
+    label: next.id === 'route' ? '갈래 고르기' : forms[next.id].name,
+    percent: Math.min(100, (100 * s.xp) / next.xp),
+    days: Math.max(0, Math.ceil((next.xp - s.xp) / 14)),
   };
 }
 
 export function restore(raw) {
-  const state = fresh();
-  if (!raw) return state;
-  const data = JSON.parse(raw);
-  if (!data || data.v !== 1) return state;
-  for (const key of ['xp', 'aff', 'pets', 'streak']) {
-    if (Number.isFinite(data[key])) state[key] = Math.max(0, data[key]);
-  }
-  state.aff = Math.min(100, state.aff);
-  state.pets = Math.min(12, Math.floor(state.pets));
-  for (const key of ['start', 'doneDate', 'moodDate', 'lastCare']) {
-    if (typeof data[key] === 'string' && /^\d{4}-\d\d-\d\d$/.test(data[key]) &&
-        Number.isFinite(dayDiff(data[key], today()))) state[key] = data[key];
-  }
-  if (typeof data.name === 'string' && data.name.trim()) state.name = data.name.trim().slice(0, 8);
-  if (moods.includes(data.mood)) state.mood = data.mood;
-  if (['cat', 'dog'].includes(data.route)) state.route = data.route;
-  state.seenRoute = data.seenRoute === true;
-  for (const key of Object.keys(xpGain)) {
-    if (data.done?.[key] === true) state.done[key] = true;
-  }
-  if (Array.isArray(data.unlocked)) {
-    for (const id of data.unlocked) {
-      if (Object.hasOwn(Pixel.FORMS, id) && !state.unlocked.includes(id)) state.unlocked.push(id);
+  if (raw === null || raw === undefined) return fresh();
+  const d = JSON.parse(raw);
+  if (![1, 2].includes(d?.v) || !validDate(d.doneDate) || !Number.isFinite(d.xp) || d.xp < 0)
+    throw Error('Invalid saved progress');
+  const s = fresh(d.doneDate);
+  Object.assign(s, {
+    xp: d.xp,
+    name: typeof d.name === 'string' && d.name.trim() ? d.name.slice(0, 8) : s.name,
+    start: validDate(d.start) ? d.start : s.start,
+    route: ['cat', 'dog'].includes(d.route) ? d.route : null,
+  });
+  for (const k of ['aff', 'pets', 'streak']) if (Number.isFinite(d[k])) s[k] = d[k];
+  s.lastCare = validDate(d.lastCare) ? d.lastCare : null;
+  s.decor = Array.isArray(d.decor) ? d.decor.filter((x) => typeof x === 'string') : [];
+  s.unlocked = [...new Set(['egg', ...(d.unlocked || []), d.form].filter((id) => Object.hasOwn(forms, id)))];
+  if (s.unlocked.includes(d.form)) s.form = d.form;
+  if (d.v === 1) {
+    const row = page(s, s.doneDate);
+    row.care = Object.keys(actions).filter((k) => d.done?.[k] === true);
+    // The old mood award has already been paid. Let the first real memo fill this page.
+    row.rewarded = d.moodDate === s.doneDate;
+    if (row.rewarded && Object.hasOwn(moods, d.mood)) row.mood = d.mood;
+  } else {
+    if (!d.days || typeof d.days !== 'object' || Array.isArray(d.days)) throw Error('Invalid journal');
+    for (const [key, row] of Object.entries(d.days)) {
+      if (
+        !validDate(key) ||
+        typeof row?.memo !== 'string' ||
+        typeof row.rewarded !== 'boolean' ||
+        (row.mood !== null && !Object.hasOwn(moods, row.mood)) ||
+        !Array.isArray(row.care)
+      )
+        throw Error('Invalid journal entry');
+      s.days[key] = {
+        memo: row.memo,
+        mood: row.mood,
+        rewarded: row.rewarded || !!row.memo,
+        care: [...new Set(row.care.filter((k) => Object.hasOwn(actions, k)))],
+      };
     }
   }
-  unlockRewards(state);
-  if (state.unlocked.includes(data.form)) state.form = data.form;
-  return state;
+  return s;
 }

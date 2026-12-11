@@ -37,10 +37,12 @@ export function createStore(storage, readTimeout = 4000) {
     save(state) {
       const snapshot = [[stateKey, JSON.stringify(state)], [notifyKey, state.notify ? '1' : '0']];
       pending = pending.then(async () => {
+        let saved = writable.has(stateKey);
         for (const [key, value] of snapshot) {
           if (!writable.has(key)) continue;
-          try { await storage.setItem(key, value); } catch { /* Continue playing in memory. */ }
+          try { await storage.setItem(key, value); } catch { if (key === stateKey) saved = false; }
         }
+        return saved;
       });
       return pending;
     },
