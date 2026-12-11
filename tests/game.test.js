@@ -28,14 +28,19 @@ const fullDay = (s, d) => {
 test('first day earns 18 at most including repeated pet taps', () => {
   const s = fresh(date);
   for (let i = 0; i < 20; i++) fullDay(s, date);
-  assert.deepEqual([s.xp, s.form, s.days[date].care.length], [18, 'blob', 4]);
+  assert.deepEqual([s.runXp, s.form, s.days[date].care.length], [18, 'blob', 4]);
 });
-test('the first diary opens the egg at exactly 10 XP', () => {
+test('the egg hatches on the first reward crossing 15 XP', () => {
   const s = fresh(date);
-  assert.equal(s.form, 'egg');
   note(s, date);
-  assert.equal(s.xp, 10);
+  care(s, 'water', date);
+  care(s, 'walk', date);
+  assert.equal(s.runXp, 14);
+  assert.equal(s.form, 'egg');
+  care(s, 'rest', date);
+  assert.equal(s.runXp, 16);
   assert.equal(s.form, 'blob');
+  assert.deepEqual(s.runStages, ['blob']);
 });
 test('rejects empty, nontext, overlong and unselected mood before creating entry', () => {
   const s = fresh(date);
@@ -46,7 +51,7 @@ test('rejects empty, nontext, overlong and unselected mood before creating entry
     ['angry', '가'.repeat(101)],
   ])
     assert.equal(saveEntry(s, date, m, t), false);
-  assert.deepEqual([s.xp, s.days], [0, {}]);
+  assert.deepEqual([s.runXp, s.days], [0, {}]);
 });
 test('one real memo gives ten; trim, edit and reopen keep text literally', () => {
   let s = fresh(date);
@@ -54,18 +59,18 @@ test('one real memo gives ten; trim, edit and reopen keep text literally', () =>
   assert.equal(s.days[date].memo, '한 줄');
   s = restore(JSON.stringify(s));
   assert.ok(saveEntry(s, date, 'angry', '<script>허구</script>'));
-  assert.equal(s.xp, 10);
+  assert.equal(s.runXp, 10);
   assert.equal(s.days[date].memo, '<script>허구</script>');
 });
 test('care without memo awards only the four individual shares', () => {
   const s = fresh(date);
   for (const key of Object.keys(actions)) {
-    const before = s.xp;
+    const before = s.runXp;
     assert.ok(care(s, key, date));
-    assert.equal(s.xp - before, 2);
+    assert.equal(s.runXp - before, 2);
     assert.equal(care(s, key, date), false);
   }
-  assert.deepEqual([journalStats(s, date).count, s.xp], [0, 8]);
+  assert.deepEqual([journalStats(s, date).count, s.runXp], [0, 8]);
 });
 test('past day is read only after rollover, including after reload', () => {
   const s = fresh(date);
@@ -75,20 +80,21 @@ test('past day is read only after rollover, including after reload', () => {
   assert.equal(saveEntry(r, date, 'happy', '수정'), false);
   assert.equal(care(r, 'pet', date), false);
   assert.equal(rollDay(r, date), false);
-  assert.equal(r.xp, 28);
+  assert.equal(r.runXp, 28);
   assert.equal(r.days[date].care.length, 4);
 });
-test('route selection at 30 keeps baby until 70', () => {
+test('route selection at 45 keeps baby until 100', () => {
   const s = fresh(date);
-  s.xp = 28;
+  s.runXp = 43;
   s.form = 'blob';
   s.unlocked.push('blob');
+  s.runStages.push('blob');
   assert.equal(chooseRoute(s, 'dog'), false);
   care(s, 'water', date);
   assert.ok(chooseRoute(s, 'dog'));
   assert.equal(chooseRoute(s, 'cat'), false);
   assert.equal(s.form, 'blob');
-  s.xp = 67;
+  s.runXp = 97;
   care(s, 'walk', date);
   assert.equal(s.form, 'blob');
 });
@@ -98,12 +104,13 @@ for (const route of ['cat', 'dog'])
     s.route = route;
     s.form = 'blob';
     s.unlocked.push('blob');
-    [70, 140, 240, 380].forEach((threshold, i) => {
-      s.xp = threshold - 2;
+    s.runStages.push('blob');
+    [100, 190, 320, 480].forEach((threshold, i) => {
+      s.runXp = threshold - 2;
       assert.ok(!s.unlocked.includes(route + (i + 1)));
       care(s, Object.keys(actions)[i], date);
       assert.equal(s.form, route + (i + 1));
-      assert.equal(s.xp, threshold);
+      assert.equal(s.runXp, threshold);
     });
     assert.equal(s.unlocked.length, 6);
     assert.deepEqual(goal(s), { label: '모든 성장 완료', percent: 100, days: 0, targetXp: null });
@@ -125,15 +132,15 @@ test('legacy progress and earlier forms survive without granting or inventing ol
       lastCare: date,
     }),
   );
-  assert.deepEqual([s.xp, s.form, s.name, s.streak], [117, 'dog3', '별콩', 7]);
+  assert.deepEqual([s.runXp, s.form, s.name, s.streak], [117, 'dog3', '별콩', 7]);
   assert.equal(journalStats(s, date).count, 0);
   assert.equal(s.unlocked.length, 5);
   assert.ok(s.unlocked.includes('cat1'));
   assert.equal(care(s, 'walk', date), false);
   note(s);
-  assert.equal(s.xp, 117);
+  assert.equal(s.runXp, 117);
   care(s, 'rest', date);
-  assert.equal(s.xp, 119);
+  assert.equal(s.runXp, 119);
   assert.equal(s.form, 'dog3');
 });
 test('local calendar crosses leap days and years with month padding', () => {
@@ -211,7 +218,7 @@ test('failed writes permit retry and rapid snapshots remain ordered', async () =
         fail = false;
         throw Error('disk full');
       }
-      values.push(JSON.parse(v).xp);
+      values.push(JSON.parse(v).runXp);
     },
   });
   const s = await store.load();
@@ -261,27 +268,29 @@ test('legacy advanced form stays selected when a lower missing stage unlocks', (
     JSON.stringify({
       ...fresh(date),
       v: 1,
-      xp: 68,
+      xp: 98,
       route: 'cat',
       form: 'cat3',
       unlocked: ['egg', 'blob', 'cat3'],
     }),
   );
+  assert.ok(s.unlocked.includes('cat1')); // historical reconciliation
+  assert.deepEqual(s.runStages, ['blob']);
   care(s, 'pet', date);
-  assert.ok(s.unlocked.includes('cat1'));
+  assert.ok(s.runStages.includes('cat1')); // newly earned in the current egg
   assert.equal(s.form, 'cat3');
 });
 
 test('growth reports the current milestone and no target after the last stage', () => {
   const state = fresh(date);
-  assert.equal(goal(state).targetXp, 10);
-  Object.assign(state, { xp: 42, form: 'blob', unlocked: ['egg', 'blob'] });
-  assert.equal(goal(state).targetXp, 30);
+  assert.equal(goal(state).targetXp, 15);
+  Object.assign(state, { runXp: 60, form: 'blob', runStages: ['blob'], unlocked: ['egg', 'blob'] });
+  assert.equal(goal(state).targetXp, 45);
   assert.equal(goal(state).percent, 100);
   assert.ok(chooseRoute(state, 'cat'));
-  assert.equal(goal(state).targetXp, 70);
+  assert.equal(goal(state).targetXp, 100);
   assert.equal(goal(state).percent, 60);
   assert.equal(state.form, 'blob');
-  Object.assign(state, { xp: 381, unlocked: ['egg', 'blob', 'cat1', 'cat2', 'cat3', 'cat4'] });
+  Object.assign(state, { runXp: 480, runStages: ['blob', 'cat1', 'cat2', 'cat3', 'cat4'] });
   assert.equal(goal(state).targetXp, null);
 });

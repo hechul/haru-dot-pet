@@ -242,10 +242,10 @@ try {
       assert.equal(await page.title(), '하루몽글');
       assert.ok(await button('오늘 기록 저장').isDisabled());
       await page.getByText('기분을 골라 주세요', { exact:true }).waitFor();
-      await page.getByText('한 줄을 쓰면 알이 부화해요', {exact:true}).waitFor();
+      await page.getByText('15 XP에 알이 부화해요', {exact:true}).waitFor();
       const ms = await page.locator('.growth-meter-fill').evaluate((el) => getComputedStyle(el).transitionDuration);
       assert.equal(ms, width === 320 ? '0s' : '0.3s');
-      assert.equal(await page.locator('.growth-xp').innerText(), '0 / 10 XP');
+      assert.equal(await page.locator('.growth-xp').innerText(), '0 / 15 XP');
       await assertFirstScreen();
       await assertBottomTabs('.today > :last-child');
       if (width === 390) {
@@ -272,7 +272,7 @@ try {
       assert.equal(await blankScene.getAttribute('data-room-items'), '');
       assert.equal(await blankScene.getAttribute('data-room-theme'), DEFAULT_THEME);
       await screenshot('haru-theme-empty-390');
-      const preview = button('30 XP에 새 친구 만나기');
+      const preview = button('45 XP에 새 친구 만나기');
       const previewLines = await preview.evaluate((el) => {
         const text = document.createRange();
         text.selectNodeContents(el);
@@ -329,10 +329,9 @@ try {
       await button('오늘 기록 저장').click();
       await page.getByText('오늘의 햇살을 한 장 간직할게.').waitFor();
       const firstHatch = page.getByRole('dialog', { name: '조금 더 자랐어요' });
-      await firstHatch.getByRole('heading', { name: '아기 몽글이' }).waitFor();
-      await firstHatch.getByRole('button', { name: '닫기' }).click();
       await summary.waitFor();
-      await page.waitForFunction(() => document.activeElement?.matches('[data-journal-summary]'));
+      assert.equal(await firstHatch.count(), 0);
+      assert.equal(await page.locator('.growth-xp').innerText(), '10 / 15 XP');
       assert.match(await summary.innerText(), /늦은 산책에서 작은 잎을 보았다/);
       assert.equal(await summary.locator('[data-journal-reward]').innerText(), '+10 XP · 별조각 +3');
       assert.equal(await memo.count(), 0);
@@ -351,12 +350,12 @@ try {
       if (width === 390 && mocked && process.env.REVIEW_DIR)
         await page.locator('.app-toast.is-visible').waitFor({state:'hidden'});
       await button('물 마시기').click();
-      assert.equal(await page.locator('.growth-xp').innerText(), '12 / 30 XP');
+      assert.equal(await page.locator('.growth-xp').innerText(), '12 / 15 XP');
       assert.ok(Number(await meter.getAttribute('value')) > beforeCare);
       assert.match(await page.locator('.care-reward').textContent(), /\+2 XP · 별조각 \+1/);
       assert.ok(await button('물 마시기 완료').isDisabled());
       await button('물 마시기 완료').dispatchEvent('click');
-      assert.equal(await page.locator('.growth-xp').innerText(), '12 / 30 XP');
+      assert.equal(await page.locator('.growth-xp').innerText(), '12 / 15 XP');
       await assertFirstScreen();
       if (width === 390 && mocked && process.env.REVIEW_DIR)
         await page.locator('.care-reward').evaluate((el) => Promise.all(el.getAnimations().map(anim => anim.finished)));
@@ -372,17 +371,19 @@ try {
       );
       await button('펫 쓰다듬기').click();
       assert.ok(await button('쓰다듬기 완료').isDisabled());
-      assert.equal(await page.locator('.growth-xp').innerText(), '14 / 30 XP');
+      assert.equal(await page.locator('.growth-xp').innerText(), '14 / 15 XP');
       await button('산책').click();
+      await firstHatch.getByRole('heading', { name: '아기 몽글이' }).waitFor();
+      await firstHatch.getByRole('button', { name: '닫기' }).click();
       await button('쉬기').click();
-      assert.equal(await page.locator('.growth-xp').innerText(), '18 / 30 XP');
+      assert.equal(await page.locator('.growth-xp').innerText(), '18 / 45 XP');
       await page.getByRole('heading', {name:'오늘 돌봄 완료'}).waitFor();
       assert.ok(await button('물 마시기 완료').locator('.care-check').isVisible());
       await summary.getByRole('button', {name:'수정', exact:true}).click();
       await memo.fill(chosen + ' 또 만나자.');
       await button('오늘 기록 수정').click();
       await summary.waitFor();
-      assert.equal(await page.locator('.growth-xp').innerText(), '18 / 30 XP');
+      assert.equal(await page.locator('.growth-xp').innerText(), '18 / 45 XP');
       const title = page.getByRole('heading', { name: '기록 모아보기' });
       await button('기록 모아보기').click();
       await title.waitFor();
@@ -425,7 +426,7 @@ try {
       assert.ok(!(await manual.inputValue()).includes(chosen));
       await page.keyboard.press('Escape');
       if (mocked) {
-        assert.equal(state().xp, 18);
+        assert.equal(state().runXp, 18);
         assert.equal(state().coins, 7);
         assert.equal(data.get('harupet.notify.v1'), '0');
         await page.reload();
@@ -454,7 +455,7 @@ try {
         assert.match(sent, /example.invalid/);
         await page.keyboard.press('Escape');
         const fixture = fresh(stamp);
-        fixture.xp = 8;
+        fixture.runXp = 14;
         data.set(key, JSON.stringify(fixture));
         await page.reload();
         await ready();
@@ -497,18 +498,18 @@ try {
         assert.equal(await memo.inputValue(), '');
         await memo.fill('이전 펫과 새 기록');
         await button('오늘 기록 저장').click();
-        assert.equal(state().xp, 350);
+        assert.equal(state().runXp, 350);
         data.set(key, '{unreadable');
         await page.reload();
         await ready();
         await button('쉬기').click();
         await page.getByText('기기 저장을 확인할 수 없어요.', { exact: false }).waitFor();
         assert.equal(data.get(key), '{unreadable');
-        const choosing = { ...fresh(stamp), xp: 32, form: 'blob', unlocked: ['egg', 'blob'] };
+        const choosing = { ...fresh(stamp), runXp: 46, runStages: ['blob'], form: 'blob', unlocked: ['egg', 'blob'] };
         data.set(key, JSON.stringify(choosing));
         await page.reload();
         await ready();
-        assert.equal(await page.locator('.growth-xp').innerText(), '32 / 30 XP');
+        assert.equal(await page.locator('.growth-xp').innerText(), '46 / 45 XP');
         const openRoute = button('새 친구 만나기');
         const routeSheet = page.getByRole('dialog', { name: '함께할 친구' });
         const confirm = button('이 친구로 키우기');
@@ -555,11 +556,11 @@ try {
         const friend = page.getByRole('dialog', {name:'새 친구를 만났어요'});
         await friend.getByRole('heading', {name:forms.cat1.name}).waitFor();
         await friend.getByRole('button', {name:'닫기'}).click();
-        assert.equal(await page.locator('.growth-xp').innerText(), '32 / 70 XP');
-        assert.deepEqual([state().route, state().xp, state().form], ['cat', 32, 'blob']);
+        assert.equal(await page.locator('.growth-xp').innerText(), '46 / 100 XP');
+        assert.deepEqual([state().route, state().runXp, state().form], ['cat', 46, 'blob']);
         await page.reload();
         await ready();
-        assert.equal(await page.locator('.growth-xp').innerText(), '32 / 70 XP');
+        assert.equal(await page.locator('.growth-xp').innerText(), '46 / 100 XP');
         await button('도감').click();
         const dex = page.getByRole('dialog', { name: '진화 도감' });
         const locks = dex.locator('.dex button[aria-label="잠긴 펫"]');
@@ -574,7 +575,7 @@ try {
         for (const lock of await locks.all()) {
           assert.ok(await lock.isDisabled());
           assert.equal(await lock.locator('b').textContent(), '???');
-          assert.match(await lock.locator('small').textContent(), /^(70|140|240|380) XP$/);
+          assert.match(await lock.locator('small').textContent(), /^(100|190|320|480) XP$/);
           const silhouette = lock.locator('canvas');
           assert.equal(await silhouette.getAttribute('aria-label'), null);
           assert.equal(await silhouette.getAttribute('aria-hidden'), 'true');
@@ -597,7 +598,8 @@ try {
         await page.keyboard.press('Escape');
         const completed = {
           ...choosing,
-          xp: 390,
+          runXp: 480,
+          runStages: ['blob', 'cat1', 'cat2', 'cat3', 'cat4'],
           route: 'cat',
           form: 'cat4',
           unlocked: ['egg', 'blob', 'cat1', 'cat2', 'cat3', 'cat4'],
@@ -605,7 +607,7 @@ try {
         data.set(key, JSON.stringify(completed));
         await page.reload();
         await ready();
-        assert.equal(await page.locator('.growth-xp').innerText(), '390 XP');
+        assert.equal(await page.locator('.growth-xp').innerText(), '480 XP');
         assert.equal(await page.getByRole('progressbar', { name: '성장 진행률' }).count(), 0);
         await page.getByRole('heading', { name: '최종 모습과 함께 지내는 중' }).waitFor();
         assert.match(await page.locator('.growth-shop-followup').innerText(), /20/);
@@ -622,10 +624,10 @@ try {
         await friend.getByRole('heading', {name:forms[newRoute + '1'].name}).waitFor();
         await friend.getByRole('button', {name:'닫기'}).click();
         assert.equal(state().route, newRoute);
-        assert.equal(state().xp, 32);
+        assert.equal(state().runXp, 46);
         const growth = page.getByRole('region', { name: '내 펫 성장' });
-        await growth.getByText('38 XP 남음', { exact: true }).waitFor();
-        await growth.getByText('약 3일', { exact: false }).waitFor();
+        await growth.getByText('54 XP 남음', { exact: true }).waitFor();
+        await growth.getByText('약 4일', { exact: false }).waitFor();
         await growth.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await growth.getByRole('button', { name: '성장 가이드' }).click();
         const guide = page.getByRole('heading', { name: '성장 가이드', exact: true });
@@ -633,12 +635,12 @@ try {
         const table = page.getByRole('table', { name: '전체 성장 단계' });
         assert.equal(await table.locator('tbody tr').count(), 7);
         assert.deepEqual(await table.locator('tbody tr td:nth-child(2)').allTextContents(),
-          ['0 XP', '10 XP', '30 XP', '70 XP', '140 XP', '240 XP', '380 XP']);
-        assert.match(await table.locator('[aria-current="step"]').innerText(), /70 XP/);
+          ['0 XP', '15 XP', '45 XP', '100 XP', '190 XP', '320 XP', '480 XP']);
+        assert.match(await table.locator('[aria-current="step"]').innerText(), /100 XP/);
         await page.getByText('하루 최대 18 XP.', { exact: true }).waitFor();
         await page.getByText('한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.', { exact: false }).waitFor();
         const guideBody = page.locator('.growth-explainer');
-        const routeRules = guideBody.locator('p').last();
+        const routeRules = guideBody.locator('p').nth(1);
         assert.match(await routeRules.innerText(), /고양이·강아지·토끼·여우·용 중 친구를 골라요/);
         for (const paragraph of await page.locator('.growth-guide p').all()) {
           await assertParagraphWrapping(paragraph);
@@ -654,14 +656,14 @@ try {
         await page.getByRole('heading', { name: '기록 모아보기' }).waitFor();
 
         // Fixture only: care crosses a threshold even with no diary or mood.
-        const beforeEvolve = { ...choosing, route: newRoute, xp: 68 };
+        const beforeEvolve = { ...choosing, route: newRoute, runXp: 98 };
         data.set(key, JSON.stringify(beforeEvolve));
         await page.reload();
         await ready();
         await button('쉬기').click();
         const evolved = page.getByRole('dialog', { name: '조금 더 자랐어요' });
         await evolved.getByRole('heading', { name: forms[newRoute + '1'].name }).waitFor();
-        assert.equal(state().xp, 70);
+        assert.equal(state().runXp, 100);
         assert.equal(state().form, newRoute + '1');
         assert.equal(state().days[stamp].memo, '');
         if (process.env.REQUIRE_DIARY_ART === '1') {
@@ -680,7 +682,7 @@ try {
         await ready();
         await page.getByRole('heading', {name:'별콩의 방'}).waitFor();
         await page.locator('.room-meta').getByText(forms[newRoute + '2'].name, {exact: true}).waitFor();
-        assert.equal(await page.locator('.growth-xp').innerText(), '200 / 240 XP');
+        assert.equal(await page.locator('.growth-xp').innerText(), '200 / 320 XP');
         assert.match(await summary.innerText(), /오래된 일기/);
         await button('도감').click();
         assert.ok(await dex.locator('[data-form="' + newRoute + '2"]').isEnabled());
@@ -696,7 +698,7 @@ try {
           for (const { id: route, name } of ROUTES.filter(({id}) => !['cat', 'dog'].includes(id))) {
             const stages = [1, 2, 3, 4].map((stage) => route + stage);
             const collection = {
-              ...fresh(stamp), xp: 380, route, form: route + '4', unlocked: ['egg', 'blob', ...stages],
+              ...fresh(stamp), runXp: 480, runStages: ['blob', ...stages], route, form: route + '4', unlocked: ['egg', 'blob', ...stages],
             };
             data.set(key, JSON.stringify(collection));
             await page.reload();
@@ -718,6 +720,138 @@ try {
           await writeFile(join(process.env.SCENE_REVIEW_DIR, 'routes.json'), JSON.stringify(routes));
         }
       }
+      async function testNewRun() {
+        const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
+        const hatchUi = page.getByRole('dialog', { name: '조금 더 자랐어요' });
+        const dex = page.getByRole('dialog', { name: '진화 도감' });
+        const newEgg = button('새 알 만나기');
+        const confirmation = page.getByRole('dialog', { name: '새 알 만나기' });
+        const prior = {
+          ...fresh(stamp), runXp: 478, route: 'cat', form: 'cat3',
+          unlocked: ['egg', 'blob', 'cat1', 'cat2', 'cat3'],
+          runStages: ['blob', 'cat1', 'cat2', 'cat3'],
+          coins: 77, name: '별몽', streak: 3, lastCare: stamp,
+          items: ['button-pot'], placed: { sill: 'button-pot' }, theme: 'night',
+          themes: [DEFAULT_THEME, 'night'], notify: false,
+          days: { [stamp]: { memo: '처음 친구와 남긴 기록', mood: 'soso', rewarded: true, care: ['water'] } },
+          coinDays: { [stamp]: { entry: true, care: ['water'] } },
+        };
+        const location = '.room .scene canvas';
+        function loadProfile(profile) {
+          data.set(key, JSON.stringify(profile));
+          return page.reload().then(ready);
+        }
+        async function currentView(expected) {
+          await page.locator('.growth-xp').getByText(expected, { exact:true }).waitFor();
+        }
+
+        // The active 478 XP run has not finished, including on the Dex entry point.
+        await loadProfile(prior);
+        await currentView('478 / 480 XP');
+        assert.equal(await newEgg.count(), 0);
+        await button('도감').click();
+        assert.equal(await dex.getByRole('button', { name:'새 알 만나기' }).count(), 0);
+        await dex.getByRole('button', { name:'닫기' }).click();
+        await button('쉬기').click();
+        await hatchUi.getByRole('heading', { name:'왕관냥' }).waitFor();
+        await hatchUi.getByRole('button', { name:'닫기' }).click();
+        await currentView('480 XP');
+        const finished = state();
+        assert.equal(finished.coins, 78);
+        assert.equal(finished.runStages.at(-1), 'cat4');
+        if (process.env.REQUIRE_DIARY_ART === '1') {
+          await page.locator(location + '[data-pet-asset="cat4.png"]').waitFor();
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settle();
+        if (width === 390 && process.env.REVIEW_DIR) await page.locator('.care-reward').waitFor({ state:'hidden' });
+        await screenshot('haru-mongle-new-egg-480-390');
+
+        await button('도감').click();
+        await dex.getByRole('button', { name:'새 알 만나기' }).click();
+        await confirmation.getByText('도감·일기·별조각·방 테마·소품은 그대로 남고, 새 알부터 다른 친구를 키워 볼 수 있어요.').waitFor();
+        if (process.env.REQUIRE_DIARY_ART === '1') {
+          await confirmation.locator('.new-run-emblem canvas[data-pet-asset="egg.png"]').waitFor();
+        }
+        await noOverflow();
+        await screenshot('haru-mongle-new-egg-confirm-390');
+        await confirmation.getByRole('button', { name:'취소' }).click();
+        await dex.waitFor();
+        assert.deepEqual(state(), finished);
+        await dex.getByRole('button', { name:'닫기' }).click();
+        await newEgg.click();
+        await confirmation.getByRole('button', { name:'새 알 만나기' }).click();
+        await confirmation.waitFor({ state:'hidden' });
+        await currentView('0 / 15 XP');
+        assert.deepEqual(state(), { ...finished, runXp: 0, runStages: [], route: null, form: 'egg', generation: 2 });
+        assert.equal(data.get('harupet.notify.v1'), '0');
+        assert.equal(await page.locator(location).getAttribute('data-room-theme'), 'night');
+        assert.equal(await page.locator(location).getAttribute('data-room-items'), 'button-pot');
+        assert.equal(await newEgg.count(), 0);
+        await page.getByText('2번째 알 · 함께한 친구 1마리', { exact:true }).waitFor();
+        assert.ok(await button('물 마시기 완료').isDisabled());
+        assert.ok(await button('쉬기 완료').isDisabled());
+
+        await button('도감').click();
+        await dex.getByText('키우는 중', { exact:false }).waitFor();
+        await dex.getByText('알', { exact:true }).last().waitFor();
+        assert.equal(await dex.locator('.dex-count').innerText(), '6/22');
+        await dex.locator('[aria-label="내 별조각 78개"]').waitFor();
+        assert.equal(await dex.getByRole('button', { name:'새 알 만나기' }).count(), 0);
+        const catGroup = dex.locator('details[data-route-id="cat"]');
+        await catGroup.locator('summary').click();
+        assert.ok(await catGroup.getByRole('button', { name:'왕관냥 수집함' }).isEnabled());
+        await screenshot('haru-mongle-new-egg-dex-390');
+        await catGroup.getByRole('button', { name:'왕관냥 수집함' }).click();
+        await page.locator('.app-toast').getByText('왕관냥 모습으로 바꿨어요.').waitFor();
+        assert.equal(await page.getByRole('dialog').count(), 0);
+        assert.equal(state().form, 'cat4');
+        assert.deepEqual(state().runStages, []);
+
+        // Re-cross the new thresholds while wearing the old friend. This cannot
+        // come from the lifetime dex or turn the visit into a new reward today.
+        await loadProfile({ ...state(), runXp: 14 });
+        await button('산책').click();
+        await hatchUi.getByRole('heading', { name:'아기 몽글이' }).waitFor();
+        assert.equal(state().runXp, 16);
+        assert.deepEqual(state().runStages, ['blob']);
+        assert.equal(state().form, 'cat4');
+        await hatchUi.getByRole('button', { name:'닫기' }).click();
+        await loadProfile({ ...state(), runXp: 44 });
+        assert.equal(await button('새 친구 만나기').count(), 0);
+        await button('쓰다듬기').click();
+        await button('새 친구 만나기').click();
+        const choices = page.getByRole('dialog', { name:'함께할 친구' });
+        const completedChoice = choices.getByRole('radio', { name:'아기냥' });
+        await choices.getByText('고양이 · 완성', { exact:true }).waitFor();
+        await completedChoice.click();
+        assert.ok(await completedChoice.isChecked());
+        await choices.getByRole('radio', { name:'아기토' }).click();
+        await choices.getByRole('button', { name:'이 친구로 키우기' }).click();
+        const friend = page.getByRole('dialog', { name:'새 친구를 만났어요' });
+        await friend.getByRole('heading', { name:'아기토' }).waitFor();
+        assert.deepEqual([state().route, state().runXp, state().generation], ['rabbit', 46, 2]);
+        assert.deepEqual(state().runStages, ['blob']);
+        assert.deepEqual(state().unlocked, finished.unlocked);
+        await friend.getByRole('button', { name:'닫기' }).click();
+        await button('도감').click();
+        assert.ok(await dex.locator('details[data-route-id="rabbit"] .dex-my-route').isVisible());
+        await dex.getByRole('button', { name:'닫기' }).click();
+
+        const { runXp, runStages, generation, ...v6 } = finished;
+        await loadProfile({ ...v6, xp: 380, v: 6 });
+        await currentView('380 XP');
+        await newEgg.waitFor();
+        assert.equal(state().v, 7);
+        await loadProfile({ ...v6, xp: 240, v: 6, form: 'cat3', unlocked: prior.unlocked });
+        await currentView('240 / 320 XP');
+        assert.equal(await newEgg.count(), 0);
+        assert.deepEqual(state().runStages, ['blob', 'cat1', 'cat2']);
+        assert.ok(state().unlocked.includes('cat3'));
+        assert.equal(state().coins, finished.coins);
+        assert.equal(state().theme, finished.theme);
+        assert.equal(state().days[stamp].memo, prior.days[stamp].memo);
+      }
       async function testShopAndAds() {
         const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
         const fixture = fresh(stamp);
@@ -736,7 +870,7 @@ try {
         await page.reload();
         await ready();
 
-        await page.waitForFunction(async (key) => JSON.parse(await window.testRead(key)).v === 6, key);
+        await page.waitForFunction(async (key) => JSON.parse(await window.testRead(key)).v === 7, key);
         assert.deepEqual(state().items, ['button-pot']);
         assert.deepEqual(state().placed, { sill: 'button-pot' });
         assert.deepEqual(state().themes, [DEFAULT_THEME]);
@@ -837,7 +971,7 @@ try {
         assert.deepEqual((await placement.getAttribute('data-room-items')).split(' ').sort(), sample.map(item => item.id).sort());
         assert.equal(await placement.getAttribute('data-room-theme'), 'night');
         assert.equal(state().coins, remaining);
-        assert.equal(state().xp, 200);
+        assert.equal(state().runXp, 200);
         const adButton = button('광고 보고 별조각 받기');
         await adButton.evaluate((button) => button.scrollIntoView({ block: 'center' }));
         await page.evaluate(() => { window.rewardFixture.mode = 'dismiss-only'; });
@@ -855,7 +989,7 @@ try {
         assert.ok(await button('내일 또 만나요').isDisabled());
         assert.equal(state().adCount, 3);
         assert.equal(state().coins, remaining + 30);
-        assert.equal(state().xp, 200);
+        assert.equal(state().runXp, 200);
         const calls = await page.evaluate(() => window.rewardFixture.calls);
         assert.ok(calls.every(([, id]) => id === 'ait-ad-test-rewarded-id'));
         assert.equal(calls.filter(([call]) => call === 'show').length, 4);
@@ -906,7 +1040,7 @@ try {
         for (const slot of Object.keys(SLOTS)) {
           for (const item of ITEMS.filter((current) => current.slot === slot)) {
             data.set(key, JSON.stringify({
-              ...fresh(stamp), route: 'cat', form: 'cat2', xp: 140,
+              ...fresh(stamp), route: 'cat', form: 'cat2', runXp: 190, runStages: ['blob', 'cat1', 'cat2'],
               unlocked: ['egg', 'blob', 'cat1', 'cat2'],
               items: [item.id], placed: { [slot]: item.id },
             }));
@@ -933,6 +1067,7 @@ try {
       }
 
       if (mocked) {
+        await testNewRun();
         if (width === 320 || width === 390) await testAllRoomPlacements();
         await testShopAndAds();
       }
@@ -955,7 +1090,7 @@ try {
         'PASS',
         width,
         mocked
-          ? 'mock SDK care, journal, decor, growth and ad regressions'
+          ? 'mock SDK care, journal, decor, growth, new egg and ad regressions'
           : 'production entry, shop and no-bridge fallback',
       );
       await page.context().close();

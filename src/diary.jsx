@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   actions,
   forms,
+  canStartNewRun,
   chooseRoute,
+  completedRoutes,
+  startNewRun,
   today,
   rollDay,
   rewardAd,
@@ -61,24 +64,24 @@ function Sheet({ title, close, children, className }) {
     </dialog>
   );
 }
-function RoutePortrait({ id, name, intro, selected }) {
+function RoutePortrait({ id, name, intro, selected, complete }) {
   return (
     <span className="route-card">
       <Scene portrait decorative form={id + '1'} />
       <b id={'route-name-' + id}>{forms[id + '1'].name}</b>
       <span id={'route-intro-' + id}>{intro}</span>
-      <small aria-hidden="true">{selected ? '✓ 선택함' : name}</small>
+      <small aria-hidden="true">{selected ? '✓ 선택함' : name}{complete ? ' · 완성' : ''}</small>
     </span>
   );
 }
-function RouteSheet({ close, confirm, preview = false }) {
+function RouteSheet({ close, confirm, completeFriends, preview = false }) {
   const [selected, select] = useState('');
   if (preview) {
     return (
       <Sheet title="다섯 친구 미리보기" close={close} className="route-sheet">
         <p>{PET_ROUTE_XP} XP에 직접 골라요. 지금은 어떤 친구가 있는지 둘러볼 수 있어요.</p>
         <div className="route-options" aria-label="다섯 친구">
-          {ROUTES.map((route) => <RoutePortrait key={route.id} {...route} />)}
+          {ROUTES.map((route) => <RoutePortrait key={route.id} {...route} complete={completeFriends.includes(route.id)} />)}
         </div>
       </Sheet>
     );
@@ -96,10 +99,11 @@ function RouteSheet({ close, confirm, preview = false }) {
                 value={route.id}
                 checked={selected === route.id}
                 aria-labelledby={'route-name-' + route.id}
-                aria-describedby={'route-intro-' + route.id}
+                aria-describedby={'route-intro-' + route.id + (completeFriends.includes(route.id) ? ' route-complete-' + route.id : '')}
                 onChange={() => select(route.id)}
               />
-              <RoutePortrait {...route} selected={selected === route.id} />
+              <RoutePortrait {...route} selected={selected === route.id} complete={completeFriends.includes(route.id)} />
+              {completeFriends.includes(route.id) && <span hidden id={'route-complete-' + route.id}>이미 마지막 모습까지 키운 친구예요.</span>}
             </label>
           ))}
         </fieldset>
@@ -126,6 +130,7 @@ export function Diary() {
   const [chip, setChip] = useState(null);
   const [toast, setToast] = useState('');
   const [milestone, setMilestone] = useState(null);
+  const [returnToDex, setReturnToDex] = useState(false);
   const model = useRef(null);
   const chipValue = useRef(null);
   const chipTimer = useRef(null);
@@ -246,7 +251,7 @@ export function Diary() {
         setNameStatus(saved ? '저장했어요.' : failure);
       } else if (source === 'care') {
         if (!saved) setCareStatus(failure);
-      } else if (source === 'appearance' || source === 'ad') {
+      } else if (source === 'appearance' || source === 'ad' || source === 'new-run') {
         showToast(saved ? feedback : failure);
       } else if (source === 'decor') {
         setDecorStatus(saved ? '' : failure);
@@ -263,6 +268,11 @@ export function Diary() {
     stats = journalStats(s, date);
   const careCount = row?.care.length || 0;
   const careComplete = careCount === Object.keys(actions).length;
+  function showNewRun(fromDex = false) {
+    if (!canStartNewRun(s)) return;
+    setReturnToDex(fromDex);
+    open('new-run');
+  }
   function showGrowthGuide() {
     setArchiveView('growth');
     changeTab('archive');
@@ -353,7 +363,7 @@ export function Diary() {
             <span>{lines[row?.mood] || '오늘은 어떤 하루였어?'}</span>
           </div>
         </section>
-        <GrowthCard s={s} date={date} onGuide={showGrowthGuide} onRoute={() => open('route')} onPreview={() => open('preview')} onShop={() => changeTab('shop')} />
+        <GrowthCard s={s} date={date} onGuide={showGrowthGuide} onRoute={() => open('route')} onPreview={() => open('preview')} onNewRun={() => showNewRun()} />
         <section className="care-panel" aria-labelledby="care-title">
           <header>
             <h2 id="care-title">{careComplete ? '오늘 돌봄 완료' : '펫 돌보기'}</h2>
@@ -484,10 +494,27 @@ export function Diary() {
           <textarea aria-label="공유 문구" readOnly value={shareText} onFocus={(e) => e.target.select()} />
         </Sheet>
       )}
-      {modal === 'preview' && <RouteSheet preview close={() => open('')} />}
+      {modal === 'new-run' && canStartNewRun(s) && (
+        <Sheet title="새 알 만나기" close={() => open(returnToDex ? 'dex' : '')}>
+          <div className="new-run-emblem"><Scene portrait decorative form="egg" /></div>
+          <p>도감·일기·별조각·방 테마·소품은 그대로 남고, 새 알부터 다른 친구를 키워 볼 수 있어요.</p>
+          <div className="new-run-actions">
+            <button className="new-run-cancel" onClick={() => open(returnToDex ? 'dex' : '')}>취소</button>
+            <button className="primary" onClick={() => {
+              if (!update(startNewRun, '새 알을 만났어요.', { source: 'new-run' }).applied) return;
+              open('');
+              requestAnimationFrame(() => {
+                document.querySelector('.room h2')?.scrollIntoView({ block: 'nearest' });
+              });
+            }}>새 알 만나기</button>
+          </div>
+        </Sheet>
+      )}
+      {modal === 'preview' && <RouteSheet preview completeFriends={completedRoutes(s)} close={() => open('')} />}
       {modal === 'route' && (
         <RouteSheet
           close={() => open('')}
+          completeFriends={completedRoutes(s)}
           confirm={(id) => update((st) => chooseRoute(st, id), '', { source: 'route' })}
         />
       )}
@@ -508,6 +535,7 @@ export function Diary() {
           <p>내 친구가 자라면 모습을 모을 수 있어요. 잠긴 칸에서 목표 XP를 확인해요.</p>
           <DexGroups
             s={s}
+            onNewRun={() => showNewRun(true)}
             onForm={(id) => {
               open('');
               update((st) => {

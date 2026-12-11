@@ -18,7 +18,7 @@ test('first nonempty diary earns three once, each care earns one, XP stays on it
     assert.equal(care(s, action, today), true);
     assert.equal(care(s, action, today), false);
   }
-  assert.deepEqual([s.coins, s.xp, s.form, s.days[today].care.length], [7, 18, 'blob', 4]);
+  assert.deepEqual([s.coins, s.runXp, s.form, s.days[today].care.length], [7, 18, 'blob', 4]);
   assert.equal(restore(JSON.stringify(s)).coinDays[today].entry, true);
 });
 
@@ -30,7 +30,7 @@ test('rewards are capped to +30 each calendar day including after restore', () =
   });
   s = restore(JSON.stringify(s));
   assert.equal(rewardAd(s, today), false);
-  assert.deepEqual([s.coins, s.xp, s.form], [30, 0, 'egg']);
+  assert.deepEqual([s.coins, s.runXp, s.form], [30, 0, 'egg']);
   assert.equal(adsUsed(s, tomorrow), 0);
   assert.equal(rewardAd(s, tomorrow), true);
   assert.deepEqual([s.adDate, s.adCount, s.coins], [tomorrow, 1, 40]);
@@ -53,7 +53,7 @@ test('local midnight releases all four daily awards and ad cap, without resettin
     for (const key of Object.keys(actions)) care(s, key, date);
     for (let i = 0; i < 4; i++) rewardAd(s, date);
   }
-  assert.deepEqual([s.coins, s.xp, s.coinDate, s.adDate, s.adCount], [74, 36, tomorrow, tomorrow, 3]);
+  assert.deepEqual([s.coins, s.runXp, s.coinDate, s.adDate, s.adCount], [74, 36, tomorrow, tomorrow, 3]);
   assert.deepEqual(Object.keys(s.coinDays), [tomorrow]);
 });
 
@@ -89,7 +89,7 @@ test('room slots replace, toggle off and reload without losing either owned item
   assert.deepEqual(restored.placed, {});
 });
 
-test('v2 diary migrates to v6, including route, forms, streak, care and memo', () => {
+test('v2 diary migrates to v7, including route, forms, streak, care and memo', () => {
   const s = fresh(today);
   const prev = shiftDay(today, -1);
   s.v = 2;
@@ -103,17 +103,18 @@ test('v2 diary migrates to v6, including route, forms, streak, care and memo', (
   });
   for (const key of ['coins', 'items', 'placed', 'coinDate', 'coinDays', 'adDate', 'adCount']) delete s[key];
   const r = restore(JSON.stringify(s));
-  for (const key of Object.keys(s).filter(key => !['v', 'form', 'unlocked'].includes(key))) {
+  for (const key of Object.keys(s).filter(key => !['v', 'form', 'unlocked', 'xp', 'runXp', 'runStages', 'generation'].includes(key))) {
     assert.deepEqual(r[key], s[key], key);
   }
   assert.equal(r.form, 'cat3');
+  assert.deepEqual(r.runStages, ['blob', 'cat1', 'cat2', 'cat3']);
   assert.deepEqual(r.unlocked, [...s.unlocked, 'cat3']);
-  assert.deepEqual([r.v, r.coins, r.items, r.placed], [6, 0, [], {}]);
+  assert.deepEqual([r.v, r.coins, r.items, r.placed], [7, 0, [], {}]);
   assert.equal(saveEntry(r, today, 'soso', '오늘 조금 수정'), true);
   assert.equal(care(r, 'pet', today), false);
-  assert.deepEqual([r.coins, r.xp], [0, 350]);
+  assert.deepEqual([r.coins, r.runXp], [0, 350]);
   assert.equal(care(r, 'rest', today), true);
-  assert.deepEqual([r.coins, r.xp], [1, 352]);
+  assert.deepEqual([r.coins, r.runXp], [1, 352]);
 });
 
 test('v1 paid mood may gain coins for its first actual memo without re-granting XP', () => {
@@ -125,7 +126,7 @@ test('v1 paid mood may gain coins for its first actual memo without re-granting 
   assert.equal(care(s, 'water', today), false);
   assert.equal(saveEntry(s, today, 'soso', '값진 하루'), true);
   assert.equal(saveEntry(s, today, 'soso', '같은 날 수정'), true);
-  assert.deepEqual([s.coins, s.xp, s.form], [3, 45, 'blob']);
+  assert.deepEqual([s.coins, s.runXp, s.form], [3, 45, 'blob']);
 });
 
 test('corrupt shop or diary leaves original device progress untouched', async () => {

@@ -118,9 +118,9 @@
   /* ------------------------------------------------------------------ *
    * 펫 도감 정의
    * ------------------------------------------------------------------ */
-  export const PET_BLOB_XP = 10;
-  export const PET_ROUTE_XP = 30;
-  export const PET_STAGE_XP = Object.freeze([70, 140, 240, 380]);
+  export const PET_BLOB_XP = 15;
+  export const PET_ROUTE_XP = 45;
+  export const PET_STAGE_XP = Object.freeze([100, 190, 320, 480]);
   export const PET_ROUTES = Object.freeze([
     { id: 'cat', name: '고양이', intro: '느긋하게 햇살을 모으는 친구' },
     { id: 'dog', name: '강아지', intro: '작은 모험도 신나게 떠나는 친구' },

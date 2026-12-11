@@ -41,7 +41,7 @@ test('themes buy once at exact balance, apply separately, and go back to default
   assert.deepEqual(r, s);
   assert.ok(applyTheme(r, DEFAULT_THEME));
   assert.equal(r.coins, 0);
-  assert.equal(r.xp, 0);
+  assert.equal(r.runXp, 0);
   assert.deepEqual(r.themes, [DEFAULT_THEME, theme.id]);
 });
 
@@ -67,11 +67,11 @@ test('slot choice replaces one owned item, never removes ownership, leaves other
   assert.equal(s.coins, before);
 });
 
-test('v5 to v6 adds only the free default theme without resetting XP, forms, purchased props, or daily records', async () => {
+test('v5 to v7 keeps purchased props and daily records while adding the default theme and run', async () => {
   const s = fresh(day);
   const next = shiftDay(day, 1);
   s.name = '별몽';
-  s.xp = 200;
+  s.runXp = 200;
   assert.ok(chooseRoute(s, 'rabbit'));
   assert.ok(saveEntry(s, day, 'happy', '따뜻한 기록'));
   assert.ok(care(s, 'water', day));
@@ -85,25 +85,27 @@ test('v5 to v6 adds only the free default theme without resetting XP, forms, pur
     assert.ok(chooseRoomItem(s, slot, item.id));
   }
   s.form = 'rabbit1';
-  const { theme: _theme, themes: _themes, ...old } = s;
+  const { theme: _theme, themes: _themes, generation, runXp, runStages, ...old } = s;
   old.v = 5;
+  old.xp = runXp;
   const data = new Map([[stateKey, JSON.stringify(old)], ['harupet.notify.v1', '0']]);
   const storage = createStore({
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
   });
   const migrated = await storage.load();
-  assert.deepEqual(migrated, { ...old, v: 6, theme: DEFAULT_THEME, themes: [DEFAULT_THEME], notify: false });
+  const { xp, ...previous } = old;
+  assert.deepEqual(migrated, { ...previous, v: 7, runXp: xp, runStages, generation, theme: DEFAULT_THEME, themes: [DEFAULT_THEME], notify: false });
   assert.equal(await storage.save(migrated), true);
-  assert.equal(JSON.parse(data.get(stateKey)).v, 6);
+  assert.equal(JSON.parse(data.get(stateKey)).v, 7);
   assert.deepEqual(await storage.load(), migrated);
   assert.equal(care(migrated, 'water', next), false);
   assert.equal(saveEntry(migrated, next, 'soso', '같은 날 다시 써요'), true);
   assert.equal(migrated.coins, old.coins);
-  assert.equal(migrated.xp, old.xp);
+  assert.equal(migrated.runXp, old.xp);
 });
 
-test('damaged v6 theme fields cannot overwrite the saved original', async () => {
+test('damaged v7 theme fields cannot overwrite the saved original', async () => {
   const s = fresh(day);
   for (const damaged of [{ themes: [] }, { themes: [DEFAULT_THEME, 'unknown'] }, { theme: 'night' }]) {
     const raw = JSON.stringify({ ...s, ...damaged });

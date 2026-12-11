@@ -1,6 +1,7 @@
 import React from 'react';
 import { Glyph, Scene } from './art.jsx';
-import { forms, goal } from './state.js';
+import { canStartNewRun, completedRoutes, currentRunForm, forms, goal } from './state.js';
+import { Balance } from './shop.jsx';
 import { PET_BLOB_XP, PET_ROUTE_XP } from './pixel.js';
 import { ROUTES, growthMilestones, growthProgress } from './growth.js';
 import { COIN_NAME } from './economy.js';
@@ -40,14 +41,15 @@ function ShopFollowup({ s }) {
   );
 }
 
-export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onShop }) {
+export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
   const next = goal(s);
   const { remainingXp, estimatedDays, paceLabel } = growthProgress(s, date);
-  const canChoose = s.xp >= PET_ROUTE_XP && !s.route;
-  const canPreview = s.xp < PET_ROUTE_XP && !s.route;
-  const hatching = s.xp < PET_BLOB_XP && s.form === 'egg';
-  const complete = next.targetXp === null;
-  const xpText = s.xp + (complete ? '' : ' / ' + next.targetXp) + ' XP';
+  const canChoose = s.runXp >= PET_ROUTE_XP && !s.route;
+  const canPreview = s.runXp < PET_ROUTE_XP && !s.route;
+  const hatching = !s.runStages.includes('blob');
+  const complete = canStartNewRun(s);
+  const friends = completedRoutes(s).length;
+  const xpText = s.runXp + (next.targetXp === null ? '' : ' / ' + next.targetXp) + ' XP';
   return (
     <section className="growth" aria-label="내 펫 성장">
       <header className="growth-heading">
@@ -57,10 +59,15 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onShop }) {
         <p className="growth-xp">{xpText}</p>
       </header>
       {!complete && <GrowthMeter percent={next.percent} xpText={xpText} />}
+      {(s.generation > 1 || friends > 0) && (
+        <p className="growth-generation">
+          {s.generation === 1 ? '첫 번째 알' : s.generation + '번째 알'} · 함께한 친구 {friends}마리
+        </p>
+      )}
       <footer className={canPreview ? 'growth-footer-early' : complete ? 'growth-footer-complete' : undefined}>
         {complete ? <ShopFollowup s={s} /> : remainingXp > 0 && (
           <p className="growth-estimate" title={paceLabel}>
-            {hatching && <strong className="growth-hatch-copy">한 줄을 쓰면 알이 부화해요</strong>}
+            {hatching && <strong className="growth-hatch-copy">{PET_BLOB_XP} XP에 알이 부화해요</strong>}
             <span>{remainingXp} XP 남음</span>{estimatedDays > 0 && <span> · 약 {estimatedDays}일</span>}
           </p>
         )}
@@ -70,7 +77,7 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onShop }) {
               {PET_ROUTE_XP} XP에 새 친구 만나기
             </button>
           )}
-          {complete && <button className="growth-shop-link" onClick={onShop}>상점 보기 <span aria-hidden="true">›</span></button>}
+          {complete && <button className="growth-new-run" onClick={onNewRun}>새 알 만나기 <span aria-hidden="true">›</span></button>}
           <button className="guide-link" onClick={onGuide}>성장 가이드 <span aria-hidden="true">›</span></button>
         </div>
       </footer>
@@ -115,6 +122,7 @@ export function GrowthGuide({ s }) {
         <p><strong>하루 최대 18 XP.</strong> 한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.</p>
         <h2>친구는 내가 골라요</h2>
         <p>{PET_ROUTE_XP} XP가 되면 고양이·강아지·토끼·여우·용 중 친구를 골라요. 고른 친구는 XP가 쌓이면 4단계까지 자라요. 기분이나 돌보기로 친구가 바뀌지는 않아요.</p>
+        <p>마지막 모습까지 키우면 새 알을 만날 수 있어요. 지금까지 모은 모습은 도감에 남아요.</p>
       </article>
     </section>
   );
@@ -153,7 +161,7 @@ function DexTiles({ s, stages, onForm }) {
   );
 }
 
-export function DexGroups({ s, onForm }) {
+export function DexGroups({ s, onForm, onNewRun }) {
   const own = dexRoutes.find(({ id }) => id === s.route);
   const ordered = own ? [own, ...dexRoutes.filter(({ id }) => id !== own.id)] : dexRoutes;
   const collected = new Set(s.unlocked.filter((id) => Object.hasOwn(forms, id))).size;
@@ -162,6 +170,11 @@ export function DexGroups({ s, onForm }) {
       <div className="dex-collection" role="group" aria-label="수집한 모습">
         <span aria-hidden="true">수집한 모습</span><b className="dex-count">{collected}/{dexTotal}</b>
       </div>
+      <div className="dex-run-line">
+        <p>키우는 중 · <strong>{forms[currentRunForm(s)].name}</strong></p>
+        <Balance coins={s.coins} />
+      </div>
+      {canStartNewRun(s) && <button className="dex-new-run" onClick={onNewRun}>새 알 만나기 <span aria-hidden="true">›</span></button>}
       <section className="dex-group dex-foundation" data-route-id="start" aria-labelledby="dex-group-start">
         <h3 id="dex-group-start">처음 만난 모습</h3>
         <DexTiles s={s} stages={['egg', 'blob']} onForm={onForm} />

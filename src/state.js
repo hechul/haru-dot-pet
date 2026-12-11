@@ -8,8 +8,12 @@ export const limit = 100;
 export const ENTRY_XP = 10;
 export const CARE_XP = 2;
 export const DAILY_MAX_XP = ENTRY_XP + CARE_XP * Object.keys(actions).length;
-export const STATE_VERSION = 6;
-const allowedRoutes = new Set(PET_ROUTES.map(({ id }) => id));
+export const STATE_VERSION = 7;
+const routeIds = PET_ROUTES.map(({ id }) => id);
+const allowedRoutes = new Set(routeIds);
+const routeStages = (route) => PET_STAGE_XP.map((_, i) => route + (i + 1));
+const lastStage = (route) => route + PET_STAGE_XP.length;
+const runCandidates = (route) => ['blob', ...(route ? routeStages(route) : [])];
 
 export function dateKey(d) {
   return [
@@ -46,7 +50,9 @@ export function fresh(date = today()) {
   return {
     v: STATE_VERSION,
     name: '몽글이',
-    xp: 0,
+    runXp: 0,
+    runStages: [],
+    generation: 1,
     start: date,
     doneDate: date,
     route: null,
@@ -73,28 +79,50 @@ export function rollDay(s, date) {
   rollEconomy(s, date);
   return true;
 }
+export function currentRunForm(s) {
+  return s.runStages.at(-1) ?? 'egg';
+}
+
+export function completedRoutes(s) {
+  return routeIds.filter((route) => s.unlocked.includes(lastStage(route)));
+}
+
+export function canStartNewRun(s) {
+  return Boolean(s.route && currentRunForm(s) === lastStage(s.route) && s.generation < Number.MAX_SAFE_INTEGER);
+}
+
+export function startNewRun(s) {
+  if (!canStartNewRun(s)) return false;
+  // Diary/care/coin/ad daily ledgers and lifetime collection are shared by every egg.
+  s.runXp = 0;
+  s.runStages = [];
+  s.route = null;
+  s.form = 'egg';
+  s.generation++;
+  return true;
+}
+
+function recordEligibleStages(s) {
+  // Choosing a friend after stockpiling XP can grant several stages at once.
+  // Keep the original wear mode for this whole transition.
+  const wasWearingCurrentRun = s.form === currentRunForm(s);
+  for (const id of runCandidates(s.route)) {
+    if (s.runXp < forms[id].xp || s.runStages.includes(id)) continue;
+    s.runStages.push(id);
+    if (!s.unlocked.includes(id)) s.unlocked.push(id);
+    if (wasWearingCurrentRun) s.form = id;
+  }
+}
+
 function gain(s, xp) {
-  const before = s.xp;
-  s.xp += xp;
-  if (before < PET_BLOB_XP && s.xp >= PET_BLOB_XP && !s.unlocked.includes('blob')) {
-    s.unlocked.push('blob');
-    if (s.form === 'egg') s.form = 'blob';
-  }
-  if (s.route) growRoute(s, before);
+  s.runXp += xp;
+  recordEligibleStages(s);
 }
-function growRoute(s, before = -1) {
-  for (let stage = 1; stage <= PET_STAGE_XP.length; stage++) {
-    const id = s.route + stage;
-    if (before < forms[id].xp && s.xp >= forms[id].xp && !s.unlocked.includes(id)) {
-      s.unlocked.push(id);
-      if (forms[s.form].xp < forms[id].xp) s.form = id;
-    }
-  }
-}
+
 export function chooseRoute(s, route) {
-  if (s.xp < PET_ROUTE_XP || s.route || !allowedRoutes.has(route)) return false;
+  if (s.runXp < PET_ROUTE_XP || s.route || !allowedRoutes.has(route)) return false;
   s.route = route;
-  growRoute(s);
+  recordEligibleStages(s);
   return true;
 }
 export function saveEntry(s, date, mood, text) {
@@ -151,25 +179,50 @@ export function goal(s) {
       ? PET_STAGE_XP.map((xp, i) => ({ id: s.route + (i + 1), xp }))
       : [{ id: 'route', xp: PET_ROUTE_XP }]),
   ];
-  const next = options.find((o) => !s.unlocked.includes(o.id));
+  const next = options.find((o) => !s.runStages.includes(o.id));
   if (!next) return { label: '모든 성장 완료', percent: 100, days: 0, targetXp: null };
   return {
     label: next.id === 'route' ? '새 친구 만나기' : forms[next.id].name,
     targetXp: next.xp,
-    percent: Math.min(100, (100 * s.xp) / next.xp),
-    days: Math.max(0, Math.ceil((next.xp - s.xp) / DAILY_MAX_XP)),
+    percent: Math.min(100, (100 * s.runXp) / next.xp),
+    days: Math.max(0, Math.ceil((next.xp - s.runXp) / DAILY_MAX_XP)),
   };
 }
 
-function reconcileGrowth(s) {
-  const stages = ['egg', 'blob', ...(s.route ? PET_STAGE_XP.map((_, i) => s.route + (i + 1)) : [])];
-  const previousLatest = stages.findLast((id) => s.unlocked.includes(id));
-  for (const id of stages) {
-    if (s.xp >= forms[id].xp && !s.unlocked.includes(id)) s.unlocked.push(id);
+function reconcileHistoricalGrowth(s) {
+  // The v5 migration must still use the historical thresholds, not the new egg curve.
+  const stages = [
+    ['egg', 0], ['blob', 10],
+    ...(s.route ? [70, 140, 240, 380].map((xp, i) => [s.route + (i + 1), xp]) : []),
+  ];
+  const previousLatest = stages.findLast(([id]) => s.unlocked.includes(id))?.[0];
+  for (const [id, threshold] of stages) {
+    if (s.runXp >= threshold && !s.unlocked.includes(id)) s.unlocked.push(id);
   }
-  // Follow the latest form only when that was the old selection. Earlier or legacy
-  // alternate forms can still be displayed while newly eligible forms enter the dex.
-  if (s.form === previousLatest) s.form = stages.findLast((id) => s.unlocked.includes(id));
+  if (s.form === previousLatest) s.form = stages.findLast(([id]) => s.unlocked.includes(id))[0];
+}
+
+function migrateToRuns(s) {
+  const final = s.route && lastStage(s.route);
+  const grandfatherFinal = final && (s.runXp >= 380 || s.unlocked.includes(final));
+  for (const id of runCandidates(s.route)) {
+    if (!grandfatherFinal && s.runXp < forms[id].xp) continue;
+    s.runStages.push(id);
+    if (!s.unlocked.includes(id)) s.unlocked.push(id);
+  }
+}
+
+function validateRunSnapshot(d) {
+  const candidates = runCandidates(allowedRoutes.has(d.route) ? d.route : null);
+  if (
+    !Number.isSafeInteger(d.generation) || d.generation < 1 ||
+    (d.route !== null && !allowedRoutes.has(d.route)) ||
+    !Array.isArray(d.unlocked) || !d.unlocked.includes('egg') ||
+    !d.unlocked.every((id) => typeof id === 'string' && Object.hasOwn(forms, id)) ||
+    new Set(d.unlocked).size !== d.unlocked.length || !d.unlocked.includes(d.form) ||
+    !Array.isArray(d.runStages) ||
+    !d.runStages.every((id, i) => id === candidates[i] && d.unlocked.includes(id))
+  ) throw Error('Invalid saved run');
 }
 
 export function restore(raw) {
@@ -179,11 +232,14 @@ export function restore(raw) {
 export function restoreSnapshot(raw) {
   if (raw === null || raw === undefined) return { state: fresh(), upgraded: false };
   const d = JSON.parse(raw);
-  if (!Number.isInteger(d?.v) || d.v < 1 || d.v > STATE_VERSION || !validDate(d.doneDate) || !Number.isFinite(d.xp) || d.xp < 0)
+  if (!Number.isInteger(d?.v) || d.v < 1 || d.v > STATE_VERSION || !validDate(d.doneDate))
     throw Error('Invalid saved progress');
+  const runXp = d.v === STATE_VERSION ? d.runXp : d.xp;
+  if (!Number.isFinite(runXp) || runXp < 0) throw Error('Invalid saved progress');
+  if (d.v === STATE_VERSION) validateRunSnapshot(d);
   const s = fresh(d.doneDate);
   Object.assign(s, {
-    xp: d.xp,
+    runXp,
     name: typeof d.name === 'string' && d.name.trim() ? d.name.slice(0, 8) : s.name,
     start: validDate(d.start) ? d.start : s.start,
     route: allowedRoutes.has(d.route) ? d.route : null,
@@ -221,7 +277,12 @@ export function restoreSnapshot(raw) {
   restoreEconomy(s, d, validDate);
   restoreThemes(s, d);
   const upgraded = d.v < STATE_VERSION;
-  // Growth thresholds changed in v5, not in this room update.
-  if (d.v < 5) reconcileGrowth(s);
+  if (upgraded) {
+    if (d.v < 5) reconcileHistoricalGrowth(s);
+    migrateToRuns(s);
+  } else {
+    s.generation = d.generation;
+    s.runStages = [...d.runStages];
+  }
   return { state: s, upgraded };
 }

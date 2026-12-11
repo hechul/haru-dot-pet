@@ -9,22 +9,23 @@ import {
 } from '../src/state.js';
 
 const adoption = '2026-12-09';
-const thresholds = [70, 140, 240, 380];
+const thresholds = [100, 190, 320, 480];
 function beforeChoice() {
   const s = fresh(adoption);
-  s.xp = 30;
+  s.runXp = 45;
   s.form = 'blob';
   s.unlocked.push('blob');
+  s.runStages.push('blob');
   return s;
 }
 
-test('exactly five selectable routes, only at 30 XP, with no reselect or mood recommendation', () => {
+test('exactly five selectable routes, only at 45 XP, with no reselect or mood recommendation', () => {
   assert.deepEqual(ROUTES.map(({ id }) => id), ['cat', 'dog', 'rabbit', 'fox', 'dragon']);
   assert.equal(Object.keys(forms).length, 22);
   const s = beforeChoice();
-  s.xp = 29;
+  s.runXp = 44;
   for (const { id } of ROUTES) assert.equal(chooseRoute(s, id), false);
-  s.xp = 30;
+  s.runXp = 45;
   for (const bad of ['blob', 'rabbits', 'constructor', null, undefined, 1])
     assert.equal(chooseRoute(s, bad), false);
   for (const { id } of ROUTES) {
@@ -46,12 +47,12 @@ for (const id of ['rabbit', 'fox', 'dragon']) {
       assert.equal(forms[stageId].xp, xp);
       assert.equal(forms[stageId].route, id);
       assert.ok(forms[stageId].line);
-      pet.xp = xp - 4;
+      pet.runXp = xp - 4;
       assert.ok(care(pet, 'water', shiftDay(adoption, index)));
-      assert.equal(pet.xp, xp - 2);
+      assert.equal(pet.runXp, xp - 2);
       assert.ok(!pet.unlocked.includes(stageId));
       assert.ok(care(pet, 'rest', shiftDay(adoption, index)));
-      assert.equal(pet.xp, xp);
+      assert.equal(pet.runXp, xp);
       assert.equal(pet.form, stageId);
     });
     assert.ok(Object.values(pet.days).every((row) => row.memo === ''));
@@ -63,24 +64,24 @@ for (const id of ['rabbit', 'fox', 'dragon']) {
   });
 }
 
-test('care alone can hatch on day two and offer route selection on day four', () => {
+test('care alone can hatch on day two and offer route selection on day six', () => {
   const pet = fresh(adoption);
-  for (let day = 0; day < 4; day++) {
+  for (let day = 0; day < 6; day++) {
     for (const key of Object.keys(actions)) assert.ok(care(pet, key, shiftDay(adoption, day)));
     assert.equal(pet.form, day === 0 ? 'egg' : 'blob');
-    if (day < 3) assert.equal(chooseRoute(pet, 'rabbit'), false);
+    if (day < 5) assert.equal(chooseRoute(pet, 'rabbit'), false);
   }
-  assert.equal(pet.xp, 32);
+  assert.equal(pet.runXp, 48);
   assert.equal(pet.route, null);
-  assert.equal(growthProgress(pet, shiftDay(adoption, 3)).estimatedDays, null);
+  assert.equal(growthProgress(pet, shiftDay(adoption, 5)).estimatedDays, null);
   assert.ok(chooseRoute(pet, 'rabbit'));
 });
 
 test('the next guide milestone tracks actual unlocked forms and the manual choice', () => {
   const pet = beforeChoice();
   let rows = growthMilestones(pet);
-  assert.deepEqual(rows.map((row) => row.xp), [0, 10, 30, 70, 140, 240, 380]);
-  assert.deepEqual(rows.map((row) => row.time), ['처음부터', '첫날', '약 2일 차', '약 4일 차', '약 8일 차', '약 2주', '약 3주']);
+  assert.deepEqual(rows.map((row) => row.xp), [0, 15, 45, 100, 190, 320, 480]);
+  assert.deepEqual(rows.map((row) => row.time), ['처음부터', '첫날~2일 차', '약 3일 차', '약 1주', '약 11일~2주', '약 3주', '약 4주']);
   assert.deepEqual(rows.filter((row) => row.reached).map(({ id }) => id), ['egg', 'blob']);
   assert.equal(rows.find((row) => row.next).id, 'route');
   assert.equal(rows.find((row) => row.next).label, '새 친구 만나기');
@@ -89,9 +90,10 @@ test('the next guide milestone tracks actual unlocked forms and the manual choic
   rows = growthMilestones(pet);
   assert.equal(rows[3].label, '1단계 · 아기여우');
   assert.equal(rows.find((row) => row.next).id, 'fox1');
-  assert.equal(goal(pet).targetXp, 70);
-  pet.xp = 70;
+  assert.equal(goal(pet).targetXp, 100);
+  pet.runXp = 100;
   pet.unlocked.push('fox1');
+  pet.runStages.push('fox1');
   assert.equal(growthMilestones(pet).find((row) => row.next).id, 'fox2');
 });
 
@@ -99,7 +101,7 @@ test('the next XP gap uses a labeled estimate for new users and enforces the dai
   assert.equal(DAILY_MAX_XP, 18);
   const pet = beforeChoice();
   assert.ok(chooseRoute(pet, 'dragon'));
-  pet.xp = 37;
+  pet.runXp = 67;
   assert.deepEqual(growthProgress(pet, adoption), {
     remainingXp: 33, estimatedDays: 3, minDays: 2, pace: 16,
     paceLabel: '매일 기록 한 번과 돌보기 세 번 기준',
@@ -118,9 +120,9 @@ test('recent pace includes skipped days, excludes today and stays within daily c
   const p = growthProgress(pet, four);
   assert.equal(p.pace, (10 + 2 + 0) / 3);
   assert.equal(p.paceLabel, '최근 3일 활동 기준');
-  assert.equal(p.remainingXp, 18);
-  assert.equal(p.estimatedDays, 5);
-  assert.equal(p.minDays, 1);
+  assert.equal(p.remainingXp, 33);
+  assert.equal(p.estimatedDays, 9);
+  assert.equal(p.minDays, 2);
   assert.notEqual(growthProgress(pet, shiftDay(adoption, 12)).pace, 0);
 });
 
@@ -130,10 +132,11 @@ for (const [version, id] of [[3, 'cat'], [3, 'dog'], ...ROUTES.map(({ id }) => [
     old.v = version;
     old.name = '별하늘';
     delete old.notify; // Notification is maintained separately by the SDK storage key.
-    old.xp = 186;
+    old.runXp = 186;
     old.route = id;
     old.form = id + '1';
     old.unlocked.push(id + '1');
+    old.runStages.push(id + '1');
     old.coins = 120;
     const item = ITEMS[0];
     assert.ok(buyItem(old, item.id));
@@ -143,22 +146,25 @@ for (const [version, id] of [[3, 'cat'], [3, 'dog'], ...ROUTES.map(({ id }) => [
     assert.ok(care(old, 'walk', shiftDay(adoption, 1)));
     assert.ok(rewardAd(old, shiftDay(adoption, 1)));
     assert.ok(rewardAd(old, shiftDay(adoption, 1)));
-    assert.equal(old.xp, 200);
-    const migrated = restore(JSON.stringify(old));
-    assert.deepEqual(migrated, { ...old, notify: true, v: 6, form: id + '2', unlocked: [...old.unlocked, id + '2'] });
-    assert.equal(goal(migrated).targetXp, 240);
+    assert.equal(old.runXp, 200);
+    const { runXp, runStages, generation, ...previous } = old;
+    const migrated = restore(JSON.stringify({ ...previous, xp: runXp }));
+    assert.deepEqual(migrated, { ...previous, runXp, runStages, generation, notify: true, v: 7 });
+    assert.equal(goal(migrated).targetXp, 320);
     assert.ok(rewardAd(migrated, shiftDay(adoption, 1)));
     assert.equal(rewardAd(migrated, shiftDay(adoption, 1)), false);
     assert.equal(migrated.coins, old.coins + 10);
   });
 }
 
-test('v4 migration follows exact stage thresholds and idempotently unlocks every eligible stage', () => {
+test('v4 migration preserves the historical collection and separately computes current stages', () => {
   for (const [xp, stage] of [[69, 0], [70, 1], [139, 1], [140, 2], [239, 2], [240, 3], [379, 3], [380, 4]]) {
     const pet = { ...beforeChoice(), v: 4, route: 'dragon', xp };
     const migrated = restore(JSON.stringify(pet));
     assert.equal(migrated.form, stage ? 'dragon' + stage : 'blob');
     assert.deepEqual(migrated.unlocked, ['egg', 'blob', ...thresholds.slice(0, stage).map((_, i) => 'dragon' + (i + 1))]);
+    const activeStages = xp >= 380 ? 4 : thresholds.filter((threshold) => xp >= threshold).length;
+    assert.deepEqual(migrated.runStages, ['blob', ...thresholds.slice(0, activeStages).map((_, i) => 'dragon' + (i + 1))]);
     assert.deepEqual(restore(JSON.stringify(migrated)), migrated);
   }
 });
@@ -176,15 +182,16 @@ test('v4 migration preserves a selected earlier or alternate form and never relo
   assert.ok(migrated.unlocked.includes('dog4'));
 });
 
-test('v4 hatching is recalculated at exactly 10 and routes await a manual choice', () => {
-  for (const xp of [9, 10, 29, 30, 200, 380]) {
+test('v4 retains historically earned hatching but applies the new progression thresholds', () => {
+  for (const xp of [9, 10, 14, 15, 30, 44, 45, 200, 380]) {
     const pet = { ...fresh(adoption), v: 4, xp };
     const migrated = restore(JSON.stringify(pet));
-    assert.equal(migrated.xp, xp);
+    assert.equal(migrated.runXp, xp);
     assert.equal(migrated.form, xp < 10 ? 'egg' : 'blob');
     assert.deepEqual(migrated.unlocked, xp < 10 ? ['egg'] : ['egg', 'blob']);
     assert.equal(migrated.route, null);
-    assert.equal(chooseRoute(migrated, 'rabbit'), xp >= 30);
+    assert.deepEqual(migrated.runStages, xp < 15 ? [] : ['blob']);
+    assert.equal(chooseRoute(migrated, 'rabbit'), xp >= 45);
   }
 });
 
@@ -215,7 +222,7 @@ test('storage upgrades a valid v4 through the existing queue before any new acti
   releaseMigration();
   assert.equal(await saved, true);
   assert.deepEqual(events.map(([key]) => key), [stateKey, stateKey, notifyKey]);
-  assert.deepEqual(events.slice(0, 2).map(([, v]) => { const s = JSON.parse(v); return [s.v, s.xp]; }), [[6, 200], [6, 202]]);
+  assert.deepEqual(events.slice(0, 2).map(([, v]) => { const s = JSON.parse(v); return [s.v, s.runXp]; }), [[7, 200], [7, 202]]);
   assert.deepEqual(await store.load(), pet);
   assert.equal(events.length, 3);
 });
@@ -223,9 +230,11 @@ test('storage upgrades a valid v4 through the existing queue before any new acti
 test('unknown route values cannot enter the growth lookup and rejected version still rejects', () => {
   const pet = beforeChoice();
   pet.route = 'constructor';
-  const migrated = restore(JSON.stringify(pet));
+  const migrated = restore(JSON.stringify({ ...pet, v: 6, xp: pet.runXp }));
   assert.equal(migrated.route, null);
-  assert.equal(goal(migrated).targetXp, 30);
+  assert.equal(goal(migrated).targetXp, 45);
+  assert.throws(() => restore(JSON.stringify(pet)), /Invalid saved run/);
+  pet.route = null;
   assert.throws(() => restore(JSON.stringify({ ...pet, v: 99 })), /Invalid saved/);
   assert.throws(() => restore(JSON.stringify({ ...pet, coins: -9 })), /Invalid shop/);
 });
