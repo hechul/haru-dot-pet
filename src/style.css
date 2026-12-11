@@ -273,6 +273,59 @@ dialog p {
   margin: 10px 0;
   font-size: 14px;
 }
+dialog p,
+.growth-guide p {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.notify-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border: 1px solid #e2d9c6;
+  border-radius: 10px;
+  background: #fffdf7;
+  text-align: start;
+}
+.notify-toggle-label {
+  margin-inline-end: auto;
+  font-size: 14px;
+  font-weight: 650;
+}
+.notify-toggle[aria-checked='true'] small {
+  color: #316351;
+  font-weight: 700;
+}
+.switch-track {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 20px;
+  padding: 2px;
+  border: 1px solid #897f6e;
+  border-radius: 12px;
+  background: #ede7da;
+}
+.switch-track::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #776e60;
+}
+button[aria-checked='true'] .switch-track {
+  border-color: #456d5c;
+  background: #456d5c;
+  justify-content: flex-end;
+}
+button[aria-checked='true'] .switch-track::before {
+  background: #fffdf5;
+}
 .portrait {
   max-width: 120px;
   margin: auto;

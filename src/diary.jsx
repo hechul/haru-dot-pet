@@ -455,6 +455,8 @@ export function Diary() {
             />
           </label>
           <button
+            type="button"
+            className="notify-toggle"
             role="switch"
             aria-checked={s.notify}
             onClick={() =>
@@ -463,7 +465,9 @@ export function Diary() {
               }, '알림 설정을 변경했어요.')
             }
           >
-            돌봄 알림 설정 · {s.notify ? '켜짐' : '꺼짐'}
+            <span className="notify-toggle-label">돌봄 알림 설정</span>
+            <small aria-hidden="true">{s.notify ? '켜짐' : '꺼짐'}</small>
+            <span className="switch-track" aria-hidden="true" />
           </button>
           <p className="sheet-save-status" role="status">{nameStatus}</p>
           <button onClick={share}>펫 소식 공유</button>

@@ -100,6 +100,29 @@ try {
         await mkdir(process.env.REVIEW_DIR, { recursive: true });
         await page.screenshot({ path: join(process.env.REVIEW_DIR, name + '.png') });
       };
+      async function assertParagraphWrapping(paragraph) {
+        const result = await paragraph.evaluate((el) => {
+          const css = getComputedStyle(el);
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const range = document.createRange();
+          const split = [];
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const match of node.textContent.matchAll(/\S+/g)) {
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              const lines = new Set([...range.getClientRects()].map((rect) => rect.top));
+              if (lines.size > 1) split.push(match[0]);
+            }
+          }
+          const probe = el.cloneNode(false);
+          probe.textContent = 'LongNickname'.repeat(30);
+          el.after(probe);
+          const fits = probe.scrollWidth <= probe.clientWidth;
+          probe.remove();
+          return { css: [css.wordBreak, css.overflowWrap], split, fits };
+        });
+        assert.deepEqual(result, { css: ['keep-all', 'anywhere'], split: [], fits: true });
+      }
       const ready = () => page.locator('.room .scene').waitFor();
       const summary = page.locator('[data-journal-summary]');
       const noOverflow = async () =>
@@ -217,6 +240,11 @@ try {
       assert.deepEqual(await previewDialog.locator('.route-card small').allTextContents(),
         ['고양이', '강아지', '토끼', '여우', '용']);
       assert.equal(await previewDialog.getByRole('radio').count(), 0);
+      await assertParagraphWrapping(previewDialog.locator('p'));
+      if (width === 390 && mocked && process.env.REVIEW_DIR && process.env.REQUIRE_DIARY_ART === '1') {
+        await previewDialog.locator('.route-card canvas[data-pet-asset]').last().waitFor();
+      }
+      await screenshot('haru-mongle-route-preview-390');
       await previewDialog.getByRole('button', {name:'닫기'}).click();
       assert.equal(data.get(key), beforePreview);
       await button('꾸미기').click();
@@ -318,8 +346,18 @@ try {
       await page.keyboard.press('Escape');
       assert.equal(await page.getByRole('dialog').count(), 0);
       await button('설정').click();
-      assert.equal(await page.getByRole('switch').getAttribute('aria-checked'), 'true');
-      await page.getByRole('switch').click();
+      const noticeSwitch = page.getByRole('switch', { name: '돌봄 알림 설정' });
+      const track = noticeSwitch.locator('.switch-track');
+      const trackColor = () => track.evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.equal(await noticeSwitch.getAttribute('aria-checked'), 'true');
+      assert.equal(await noticeSwitch.locator('small').innerText(), '켜짐');
+      assert.match(await track.evaluate((el) => getComputedStyle(el).justifyContent), /^(?:flex-|flow-)?end$/);
+      assert.ok((await noticeSwitch.boundingBox()).height >= 44);
+      const enabledColor = await trackColor();
+      await noticeSwitch.click();
+      assert.equal(await noticeSwitch.getAttribute('aria-checked'), 'false');
+      assert.equal(await noticeSwitch.locator('small').innerText(), '꺼짐');
+      assert.notEqual(await trackColor(), enabledColor);
       await button('펫 소식 공유').click();
       const manual = page.getByRole('textbox', { name: '공유 문구' });
       assert.match(await manual.inputValue(), /intoss:\/\/haru-dot-pet/);
@@ -340,6 +378,12 @@ try {
         await petName.fill('별몽');
         await petName.press('Enter');
         await prefs.getByRole('status').getByText('저장했어요.', {exact:true}).waitFor();
+        if (width === 390 && process.env.REVIEW_DIR) {
+          await noticeSwitch.click();
+          assert.equal(await noticeSwitch.getAttribute('aria-checked'), 'true');
+          await screenshot('haru-mongle-settings-390');
+          await noticeSwitch.click();
+        }
         await page.evaluate(() => (window.allowCopy = true));
         await button('펫 소식 공유').click();
         await page.waitForFunction(() => window.copied?.includes('intoss://haru-dot-pet'));
@@ -532,6 +576,17 @@ try {
         assert.match(await table.locator('[aria-current="step"]').innerText(), /70 XP/);
         await page.getByText('하루 최대 18 XP.', { exact: true }).waitFor();
         await page.getByText('한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.', { exact: false }).waitFor();
+        const guideBody = page.locator('.growth-explainer');
+        const routeRules = guideBody.locator('p').last();
+        assert.match(await routeRules.innerText(), /고양이·강아지·토끼·여우·용 중 하나를 직접 골라요/);
+        for (const paragraph of await page.locator('.growth-guide p').all()) {
+          await assertParagraphWrapping(paragraph);
+        }
+        if (width === 390 && process.env.REVIEW_DIR) {
+          await guideBody.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await settle();
+          await screenshot('haru-mongle-growth-guide-390');
+        }
         await noOverflow();
         await assertBottomTabs('.growth-explainer');
         await button('기록').click();

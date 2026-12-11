@@ -45,7 +45,7 @@ export function RoomDecor({ s, onToggle, onShop }) {
                             <span className="decor-item-label">
                               <strong>{item.name}</strong><small>{isOn ? '방에 놓임' : '보관 중'}</small>
                             </span>
-                            <span className="decor-switch" aria-hidden="true"><i /></span>
+                            <span className="switch-track" aria-hidden="true" />
                           </button>
                         </li>
                       );

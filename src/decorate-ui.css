@@ -80,30 +80,6 @@
   color: #316351;
   font-weight: 700;
 }
-.decor-switch {
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  width: 32px;
-  height: 20px;
-  padding: 2px;
-  border: 1px solid #897f6e;
-  border-radius: 12px;
-  background: #ede7da;
-}
-.decor-switch i {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #776e60;
-}
-.decor-item[aria-checked='true'] .decor-switch {
-  border-color: #456d5c;
-  background: #456d5c;
-  justify-content: flex-end;
-}
-.decor-item[aria-checked='true'] .decor-switch i { background: #fffdf5; }
 .decor-empty {
   padding: 16px 8px 12px;
   display: grid;
