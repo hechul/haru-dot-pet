@@ -113,7 +113,7 @@ export function Shop({ s, jumpTo, onSelect, onToggle, onTheme, status }) {
         );
       })}
       {ownedOnly && items.length === 0 && <p className="shop-empty">아직 가진 소품이 없어요. 전체에서 마음에 드는 소품을 골라 보세요.</p>}
-      <p className="shop-footnote">일기 +{JOURNAL_COINS}, 돌보기마다 +{CARE_COINS}. {COIN_NAME}은 이 기기의 방 꾸미기에만 쓸 수 있어요.</p>
+      <p className="shop-footnote">일기 +{JOURNAL_COINS}, 하루 한 번 돌보기 +{CARE_COINS}. {COIN_NAME}은 이 기기의 방 꾸미기에만 쓸 수 있어요.</p>
     </section>
   );
 }

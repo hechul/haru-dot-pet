@@ -29,7 +29,7 @@ test('a new egg is explicit, guarded by current-run completion, and only resets 
   const s = fresh(day);
   assert.deepEqual([s.v, s.generation, s.runXp, currentRunForm(s)], [7, 1, 0, 'egg']);
   assert.equal(startNewRun(s), false);
-  s.runXp = 478;
+  s.runXp = 476;
   assert.ok(chooseRoute(s, 'dog'));
   assert.equal(currentRunForm(s), 'dog3');
   assert.equal(canStartNewRun(s), false);
@@ -59,7 +59,7 @@ test('replaying a previously collected route earns every stage again without dup
   assert.equal(canStartNewRun(s), false);
   thresholds.forEach((xp, i) => {
     const current = 'rabbit' + (i + 1);
-    s.runXp = xp - 2;
+    s.runXp = xp - 4;
     const before = feedbackSnapshot(s);
     assert.ok(care(s, 'water', shiftDay(day, i)));
     assert.equal(s.runXp, xp);
@@ -93,7 +93,7 @@ test('wearing a legacy appearance changes neither progress nor genuine new-run e
   // The welcome illustration tracks the active egg, not the equipped old dragon.
   assert.deepEqual(feedbackFor(beforeRoute, s, 'route').milestone, { kind: 'friend', form: 'dragon1', firstForm: 'dragon1' });
   s.runXp = 98;
-  assert.ok(care(s, 'walk', day));
+  assert.ok(care(s, 'walk', nextDay));
   assert.equal(currentRunForm(s), 'dragon1');
   assert.equal(s.form, 'dragon4');
   const restored = restore(JSON.stringify(s));
@@ -128,7 +128,8 @@ test('starting a new egg preserves the room, themes, pet name, diary, streak and
   assert.ok(saveEntry(s, day, 'soso', '따뜻한 날'));
   finish(s, 'fox');
   assert.ok(saveEntry(s, nextDay, 'happy', '함께 쓰는 날'));
-  for (const id of Object.keys(actions)) assert.ok(care(s, id, nextDay));
+  assert.ok(care(s, 'walk', nextDay));
+  for (const id of Object.keys(actions)) assert.equal(care(s, id, nextDay), false);
   for (let i = 0; i < 3; i++) assert.ok(rewardAd(s, nextDay));
   const previous = structuredClone(s);
   assert.ok(startNewRun(s));
@@ -143,8 +144,8 @@ test('starting a new egg preserves the room, themes, pet name, diary, streak and
   assert.ok(saveEntry(s, tomorrow, 'happy', '새로운 날'));
   assert.ok(care(s, 'water', tomorrow));
   assert.ok(rewardAd(s, tomorrow));
-  assert.equal(s.runXp, 12);
-  assert.equal(s.coins, previous.coins + 14);
+  assert.equal(s.runXp, 14);
+  assert.equal(s.coins, previous.coins + 15);
   assert.equal(s.streak, 3);
 });
 

@@ -25,10 +25,10 @@ const fullDay = (s, d) => {
   for (const key of Object.keys(actions)) care(s, key, d);
 };
 
-test('first day earns 18 at most including repeated pet taps', () => {
+test('first day earns 14 at most including repeated pet taps', () => {
   const s = fresh(date);
   for (let i = 0; i < 20; i++) fullDay(s, date);
-  assert.deepEqual([s.runXp, s.form, s.days[date].care.length], [18, 'blob', 4]);
+  assert.deepEqual([s.runXp, s.form, s.days[date].care.length], [14, 'egg', 1]);
 });
 test('the egg hatches on the first reward crossing 15 XP', () => {
   const s = fresh(date);
@@ -37,8 +37,9 @@ test('the egg hatches on the first reward crossing 15 XP', () => {
   care(s, 'walk', date);
   assert.equal(s.runXp, 14);
   assert.equal(s.form, 'egg');
-  care(s, 'rest', date);
-  assert.equal(s.runXp, 16);
+  assert.equal(care(s, 'rest', date), false);
+  assert.ok(care(s, 'rest', next));
+  assert.equal(s.runXp, 18);
   assert.equal(s.form, 'blob');
   assert.deepEqual(s.runStages, ['blob']);
 });
@@ -62,15 +63,13 @@ test('one real memo gives ten; trim, edit and reopen keep text literally', () =>
   assert.equal(s.runXp, 10);
   assert.equal(s.days[date].memo, '<script>허구</script>');
 });
-test('care without memo awards only the four individual shares', () => {
-  const s = fresh(date);
-  for (const key of Object.keys(actions)) {
-    const before = s.runXp;
-    assert.ok(care(s, key, date));
-    assert.equal(s.runXp - before, 2);
-    assert.equal(care(s, key, date), false);
+test('every care choice can pay 4 XP, but never a second choice on the same day', () => {
+  for (const first of Object.keys(actions)) {
+    const s = fresh(date);
+    assert.ok(care(s, first, date));
+    for (const blocked of Object.keys(actions)) assert.equal(care(s, blocked, date), false);
+    assert.deepEqual([journalStats(s, date).count, s.runXp, s.days[date].care], [0, 4, [first]]);
   }
-  assert.deepEqual([journalStats(s, date).count, s.runXp], [0, 8]);
 });
 test('past day is read only after rollover, including after reload', () => {
   const s = fresh(date);
@@ -80,8 +79,8 @@ test('past day is read only after rollover, including after reload', () => {
   assert.equal(saveEntry(r, date, 'happy', '수정'), false);
   assert.equal(care(r, 'pet', date), false);
   assert.equal(rollDay(r, date), false);
-  assert.equal(r.runXp, 28);
-  assert.equal(r.days[date].care.length, 4);
+  assert.equal(r.runXp, 24);
+  assert.equal(r.days[date].care.length, 1);
 });
 test('route selection at 45 keeps baby until 100', () => {
   const s = fresh(date);
@@ -106,9 +105,9 @@ for (const route of ['cat', 'dog'])
     s.unlocked.push('blob');
     s.runStages.push('blob');
     [100, 190, 320, 480].forEach((threshold, i) => {
-      s.runXp = threshold - 2;
+      s.runXp = threshold - 4;
       assert.ok(!s.unlocked.includes(route + (i + 1)));
-      care(s, Object.keys(actions)[i], date);
+      care(s, Object.keys(actions)[i], shiftDay(date, i));
       assert.equal(s.form, route + (i + 1));
       assert.equal(s.runXp, threshold);
     });
@@ -139,8 +138,9 @@ test('legacy progress and earlier forms survive without granting or inventing ol
   assert.equal(care(s, 'walk', date), false);
   note(s);
   assert.equal(s.runXp, 117);
-  care(s, 'rest', date);
-  assert.equal(s.runXp, 119);
+  assert.equal(care(s, 'rest', date), false);
+  assert.ok(care(s, 'rest', next));
+  assert.equal(s.runXp, 121);
   assert.equal(s.form, 'dog3');
 });
 test('local calendar crosses leap days and years with month padding', () => {
@@ -227,7 +227,7 @@ test('failed writes permit retry and rapid snapshots remain ordered', async () =
   const first = store.save(s);
   care(s, 'rest', s.doneDate);
   await Promise.all([first, store.save(s)]);
-  assert.deepEqual(values, [10, 12]);
+  assert.deepEqual(values, [10, 14]);
 });
 test('all 22 fallback forms differ, with distinct tap and blink frames', () => {
   const img = (id, opts) => JSON.stringify(Pixel.petSprite(id, opts).d);

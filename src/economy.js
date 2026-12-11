@@ -3,7 +3,7 @@ import { DEFAULT_THEME, findTheme } from './room-themes.js';
 
 export const COIN_NAME = '별조각';
 export const JOURNAL_COINS = 3;
-export const CARE_COINS = 1;
+export const CARE_COINS = 2;
 export const AD_COINS = 10;
 export const AD_LIMIT = 3;
 export const CARE_KEYS = ['water', 'walk', 'rest', 'pet'];
@@ -44,7 +44,7 @@ export function grantDailyCoins(s, date, action) {
     if (ledger.entry) return false;
     ledger.entry = true;
   } else {
-    if (ledger.care.includes(action)) return false;
+    if (ledger.care.length) return false;
     ledger.care.push(action);
   }
   s.coins = Math.min(Number.MAX_SAFE_INTEGER, s.coins + (action === 'entry' ? JOURNAL_COINS : CARE_COINS));

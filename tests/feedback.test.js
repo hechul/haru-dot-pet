@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { care, chooseRoute, fresh, saveEntry } from '../src/state.js';
+import { care, chooseRoute, fresh, saveEntry, shiftDay } from '../src/state.js';
 import { feedbackFor, feedbackSnapshot, stackRewardChip, describeReward, REWARD_CHIP_MS } from '../src/feedback.js';
 
 const date = '2026-12-11';
@@ -10,12 +10,12 @@ const take = (s, source, action) => {
   return [accepted, feedbackFor(before, s, source)];
 };
 
-test('care chip only reports granted rewards; duplicate taps cannot pay or reset the display', () => {
+test('care chip only reports granted rewards; same-day taps cannot pay or reset the display', () => {
   const s = fresh(date);
   const apply = (id) => (p) => care(p, id, date);
   const first = take(s, 'care', apply('water'));
   assert.equal(first[0], true);
-  assert.equal(describeReward(first[1].delta, '별조각'), '+2 XP · 별조각 +1');
+  assert.equal(describeReward(first[1].delta, '별조각'), '+4 XP · 별조각 +2');
   const chip = stackRewardChip(null, first[1].delta, 0);
   assert.equal(chip.until, REWARD_CHIP_MS);
   const duplicate = take(s, 'care', apply('water'));
@@ -23,12 +23,13 @@ test('care chip only reports granted rewards; duplicate taps cannot pay or reset
   assert.deepEqual(duplicate[1].delta, { xp: 0, coins: 0 });
   assert.equal(stackRewardChip(chip, duplicate[1].delta, 110), chip);
   const second = take(s, 'care', apply('walk'));
-  const updated = stackRewardChip(chip, second[1].delta, 400);
-  assert.deepEqual(updated, { xp: 4, coins: 2, until: 400 + REWARD_CHIP_MS });
-  const next = take(s, 'care', apply('rest'));
-  assert.deepEqual(stackRewardChip(updated, next[1].delta, updated.until), { xp: 2, coins: 1, until: updated.until + REWARD_CHIP_MS });
-  assert.equal(s.runXp, 6);
-  assert.equal(s.coins, 3);
+  assert.equal(second[0], false);
+  assert.equal(stackRewardChip(chip, second[1].delta, 400), chip);
+  const next = take(s, 'care', (p) => care(p, 'rest', shiftDay(date, 1)));
+  assert.deepEqual(stackRewardChip(chip, next[1].delta, chip.until),
+    { xp: 4, coins: 2, until: chip.until + REWARD_CHIP_MS });
+  assert.equal(s.runXp, 8);
+  assert.equal(s.coins, 4);
 });
 
 test('newly opened growth owns the evolution modal; selecting a collected form does not', () => {

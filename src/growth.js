@@ -3,23 +3,31 @@ import { CARE_XP, DAILY_MAX_XP, ENTRY_XP, forms, goal, shiftDay, today } from '.
 
 export const ROUTES = PET_ROUTES;
 export const startingForms = ['egg', 'blob'];
-const usualDays = ['약 1주', '약 11일~2주', '약 3주', '약 4주'];
-const REFERENCE_PACE = ENTRY_XP + 3 * CARE_XP;
+const REFERENCE_PACE = DAILY_MAX_XP;
+
+function timingAtFullPace(xp) {
+  const days = Math.ceil(xp / DAILY_MAX_XP);
+  if (days === 0) return '처음부터';
+  if (days < 7) return '약 ' + days + '일 차';
+  if (days < 14) return '약 ' + days + '일';
+  const weeks = days / 7;
+  return '약 ' + (Number.isInteger(weeks) ? weeks : Math.floor(weeks) + '~' + Math.ceil(weeks)) + '주';
+}
 
 export function growthMilestones(s) {
   const choices = [
-    { id: 'egg', label: forms.egg.name, xp: forms.egg.xp, time: '처음부터' },
-    { id: 'blob', label: forms.blob.name, xp: PET_BLOB_XP, time: '첫날~2일 차' },
-    { id: 'route', label: '새 친구 만나기', xp: PET_ROUTE_XP, time: '약 3일 차' },
+    { id: 'egg', label: forms.egg.name, xp: forms.egg.xp },
+    { id: 'blob', label: forms.blob.name, xp: PET_BLOB_XP },
+    { id: 'route', label: '새 친구 만나기', xp: PET_ROUTE_XP },
     ...PET_STAGE_XP.map((xp, i) => {
       const id = s.route ? s.route + (i + 1) : 'stage' + (i + 1);
       const label = forms[id] ? (i + 1) + '단계 · ' + forms[id].name : (i + 1) + '단계';
-      return { id, label, xp, time: usualDays[i] };
+      return { id, label, xp };
     }),
   ];
   const reached = ({ id }) => id === 'egg' || (id === 'route' ? Boolean(s.route) : s.runStages.includes(id));
   const nextId = choices.find((step) => !reached(step))?.id;
-  return choices.map((step) => ({ ...step, reached: reached(step), next: step.id === nextId }));
+  return choices.map((step) => ({ ...step, time: timingAtFullPace(step.xp), reached: reached(step), next: step.id === nextId }));
 }
 
 export function growthProgress(s, date = today()) {
@@ -34,7 +42,9 @@ export function growthProgress(s, date = today()) {
     if (day < s.start) break;
     sampleDays++;
     const row = s.days[day];
-    if (row) sampleXp += Math.min(DAILY_MAX_XP, (row.rewarded && row.memo ? ENTRY_XP : 0) + CARE_XP * row.care.length);
+    // A historical day with several care choices still counts as one care day
+    // when forecasting what a user can earn under today's rules.
+    if (row) sampleXp += (row.rewarded && row.memo ? ENTRY_XP : 0) + (row.care.length ? CARE_XP : 0);
   }
   const hasRecentPace = sampleDays >= 3 && sampleXp > 0;
   const pace = hasRecentPace ? sampleXp / sampleDays : REFERENCE_PACE;
@@ -43,6 +53,6 @@ export function growthProgress(s, date = today()) {
     estimatedDays: Math.ceil(remainingXp / pace),
     minDays: Math.ceil(remainingXp / DAILY_MAX_XP),
     pace,
-    paceLabel: hasRecentPace ? '최근 ' + sampleDays + '일 활동 기준' : '매일 기록 한 번과 돌보기 세 번 기준',
+    paceLabel: hasRecentPace ? '최근 ' + sampleDays + '일 활동 기준' : '매일 기록 한 번과 돌보기 한 번 기준',
   };
 }

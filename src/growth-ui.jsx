@@ -1,10 +1,10 @@
 import React from 'react';
 import { Glyph, Scene } from './art.jsx';
-import { canStartNewRun, completedRoutes, currentRunForm, forms, goal } from './state.js';
+import { CARE_XP, DAILY_MAX_XP, ENTRY_XP, canStartNewRun, completedRoutes, currentRunForm, forms, goal } from './state.js';
 import { Balance } from './shop.jsx';
 import { PET_BLOB_XP, PET_ROUTE_XP } from './pixel.js';
 import { ROUTES, growthMilestones, growthProgress } from './growth.js';
-import { COIN_NAME } from './economy.js';
+import { CARE_COINS, COIN_NAME, JOURNAL_COINS } from './economy.js';
 import { ITEMS } from './shop-catalog.js';
 import './growth-polish.css';
 
@@ -112,14 +112,15 @@ export function GrowthGuide({ s }) {
           ))}
         </tbody>
       </table>
-      <p className="growth-guide-note">예상 시기는 처음부터 매일 최대 18 XP를 모을 때의 대략적인 기준이에요.</p>
+      <p className="growth-guide-note">예상 시기는 처음부터 매일 최대 {DAILY_MAX_XP} XP를 모을 때의 대략적인 기준이에요.</p>
       <article className="growth-explainer" aria-label="XP와 친구 선택">
         <h2>XP는 이렇게 모아요</h2>
         <ul>
-          <li><span>기분 + 한 줄 기록 · 하루 1회</span><b>+10 XP</b></li>
-          <li><span>물·산책·휴식·쓰다듬기 · 각각</span><b>+2 XP</b></li>
+          <li><span>기분 + 한 줄 기록 · 하루 1회</span><b>+{ENTRY_XP} XP</b></li>
+          <li><span>물·산책·휴식·쓰다듬기 중 하루 하나</span><b>+{CARE_XP} XP</b></li>
         </ul>
-        <p><strong>하루 최대 18 XP.</strong> 한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.</p>
+        <p><strong>하루 최대 {DAILY_MAX_XP} XP.</strong> 광고 보상과 별개로, 기록과 돌보기로 {COIN_NAME}을 하루 {JOURNAL_COINS + CARE_COINS}개까지 모아요.</p>
+        <p>한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.</p>
         <h2>친구는 내가 골라요</h2>
         <p>{PET_ROUTE_XP} XP가 되면 고양이·강아지·토끼·여우·용 중 친구를 골라요. 고른 친구는 XP가 쌓이면 4단계까지 자라요. 기분이나 돌보기로 친구가 바뀌지는 않아요.</p>
         <p>마지막 모습까지 키우면 새 알을 만날 수 있어요. 지금까지 모은 모습은 도감에 남아요.</p>

@@ -266,8 +266,8 @@ export function Diary() {
   if (!s) return <main aria-busy="true">기록을 불러오는 중…</main>;
   const row = s.days[date],
     stats = journalStats(s, date);
-  const careCount = row?.care.length || 0;
-  const careComplete = careCount === Object.keys(actions).length;
+  const selectedCare = row?.care[0] ?? s.coinDays[date]?.care[0];
+  const careComplete = Boolean(selectedCare);
   function showNewRun(fromDex = false) {
     if (!canStartNewRun(s)) return;
     setReturnToDex(fromDex);
@@ -367,18 +367,18 @@ export function Diary() {
         <section className="care-panel" aria-labelledby="care-title">
           <header>
             <h2 id="care-title">{careComplete ? '오늘 돌봄 완료' : '펫 돌보기'}</h2>
-            <small>오늘 {careCount} / 4</small>
+            <small>오늘 {careComplete ? 1 : 0} / 1</small>
           </header>
-          <div className="care">
+          <div className="care" role="group" aria-label="오늘의 돌보기" aria-describedby={careComplete ? 'care-next' : undefined}>
             {Object.entries(actions).map(([id, label]) => {
-              const done = row?.care.includes(id) ?? false;
-              const blocked = done || date < s.doneDate;
+              const done = selectedCare === id;
+              const blocked = careComplete || date < s.doneDate;
               return (
                 <button
                   key={id}
                   aria-disabled={blocked}
                   aria-label={done ? label + ' 완료' : label}
-                  className={done ? 'care-done' : undefined}
+                  className={done ? 'care-done' : blocked ? 'care-not-chosen' : undefined}
                   onClick={(event) => { if (!blocked) runCare(id, event.currentTarget); }}
                 >
                   <span className="care-icon"><Glyph id={id} size={20} />{done && <span aria-hidden="true" className="care-check">✓</span>}</span>
@@ -387,7 +387,9 @@ export function Diary() {
               );
             })}
           </div>
-          {careComplete && <p className="care-next">{row?.memo ? '한 줄 기록도 남겼어요. 내일 또 만나요.' : '이제 오늘의 한 줄을 남겨 보세요.'}</p>}
+          {careComplete && <p className="care-next" id="care-next">
+            오늘은 돌봤어요. 내일 다시 골라요.{!row?.memo && ' 오늘의 한 줄도 남겨 보세요.'}
+          </p>}
           <p role="status" className="status care-feedback">{careStatus}</p>
         </section>
         <section className="today-journal" aria-label="오늘의 기록">

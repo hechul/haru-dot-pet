@@ -1242,3 +1242,10 @@ main {
   border-radius: 8px;
   background: #f3ebd9;
 }
+
+.care-panel .care-not-chosen {
+  border-color: #e4ded0;
+  background: #f5f1e7;
+  color: #746b5b;
+  cursor: default;
+}

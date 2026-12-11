@@ -6,8 +6,8 @@ export const actions = { water: '물 마시기', walk: '산책', rest: '쉬기',
 export const forms = Pixel.FORMS;
 export const limit = 100;
 export const ENTRY_XP = 10;
-export const CARE_XP = 2;
-export const DAILY_MAX_XP = ENTRY_XP + CARE_XP * Object.keys(actions).length;
+export const CARE_XP = 4;
+export const DAILY_MAX_XP = ENTRY_XP + CARE_XP;
 export const STATE_VERSION = 7;
 const routeIds = PET_ROUTES.map(({ id }) => id);
 const allowedRoutes = new Set(routeIds);
@@ -144,8 +144,10 @@ export function saveEntry(s, date, mood, text) {
 export function care(s, key, date = today()) {
   if (!validDate(date) || date < s.doneDate || !Object.hasOwn(actions, key)) return false;
   rollDay(s, date);
+  // Older saves can have several choices. Keep all of them, but do not pay
+  // again on any date that already has activity or a paid care ledger entry.
+  if (s.days[date]?.care.length || s.coinDays[date]?.care.length) return false;
   const row = page(s, date);
-  if (row.care.includes(key)) return false;
   row.care.push(key);
   grantDailyCoins(s, date, key);
   if (s.lastCare !== date) {

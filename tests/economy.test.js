@@ -8,17 +8,17 @@ import { createStore } from '../src/storage.js';
 const today = '2026-12-31';
 const tomorrow = shiftDay(today, 1);
 
-test('first nonempty diary earns three once, each care earns one, XP stays on its old track', () => {
+test('one nonempty diary and only one care award a maximum of five coins and 14 XP', () => {
   const s = fresh(today);
   assert.equal(saveEntry(s, today, 'happy', '  '), false);
   assert.equal(s.coins, 0);
   assert.equal(saveEntry(s, today, 'happy', '읽었다.'), true);
   assert.equal(saveEntry(s, today, 'soso', '다시 읽었다.'), true);
   for (const action of Object.keys(actions)) {
-    assert.equal(care(s, action, today), true);
+    assert.equal(care(s, action, today), action === 'water');
     assert.equal(care(s, action, today), false);
   }
-  assert.deepEqual([s.coins, s.runXp, s.form, s.days[today].care.length], [7, 18, 'blob', 4]);
+  assert.deepEqual([s.coins, s.runXp, s.form, s.days[today].care], [5, 14, 'egg', ['water']]);
   assert.equal(restore(JSON.stringify(s)).coinDays[today].entry, true);
 });
 
@@ -37,10 +37,10 @@ test('rewards are capped to +30 each calendar day including after restore', () =
   assert.equal(rewardAd(s, today), false);
   assert.equal(saveEntry(s, tomorrow, 'tired', '새 날'), true);
   assert.equal(care(s, 'water', tomorrow), true);
-  assert.equal(s.coins, 44);
+  assert.equal(s.coins, 45);
 });
 
-test('local midnight releases all four daily awards and ad cap, without resetting balance or XP', () => {
+test('local midnight releases the one daily care award and ad cap, without resetting balance or XP', () => {
   const before = new Date(2026, 11, 31, 23, 59, 59, 990);
   const after = new Date(before.getTime() + 10);
   assert.equal(dateKey(before), today);
@@ -53,7 +53,7 @@ test('local midnight releases all four daily awards and ad cap, without resettin
     for (const key of Object.keys(actions)) care(s, key, date);
     for (let i = 0; i < 4; i++) rewardAd(s, date);
   }
-  assert.deepEqual([s.coins, s.runXp, s.coinDate, s.adDate, s.adCount], [74, 36, tomorrow, tomorrow, 3]);
+  assert.deepEqual([s.coins, s.runXp, s.coinDate, s.adDate, s.adCount], [70, 28, tomorrow, tomorrow, 3]);
   assert.deepEqual(Object.keys(s.coinDays), [tomorrow]);
 });
 
@@ -113,8 +113,10 @@ test('v2 diary migrates to v7, including route, forms, streak, care and memo', (
   assert.equal(saveEntry(r, today, 'soso', '오늘 조금 수정'), true);
   assert.equal(care(r, 'pet', today), false);
   assert.deepEqual([r.coins, r.runXp], [0, 350]);
-  assert.equal(care(r, 'rest', today), true);
-  assert.deepEqual([r.coins, r.runXp], [1, 352]);
+  assert.equal(care(r, 'rest', today), false);
+  assert.deepEqual(r.days[today].care, ['walk', 'pet']);
+  assert.equal(care(r, 'rest', tomorrow), true);
+  assert.deepEqual([r.coins, r.runXp], [2, 354]);
 });
 
 test('v1 paid mood may gain coins for its first actual memo without re-granting XP', () => {
@@ -155,5 +157,28 @@ test('catalog has exactly three unique products per location at bounded prices',
   for (const item of ITEMS) {
     assert.ok(item.name && item.description && item.glyph.length && Object.hasOwn(SLOTS, item.slot));
     assert.ok(Number.isInteger(item.price) && item.price >= 20 && item.price <= 60);
+  }
+});
+
+test('v6 and v7 preserve several paid care records without another reward until local midnight', () => {
+  const paid = ['water', 'walk', 'rest'];
+  for (const v of [6, 7]) {
+    const prior = {
+      ...fresh(today), v, xp: 16, runXp: 16,
+      runStages: ['blob'], form: 'blob', unlocked: ['egg', 'blob'], coins: 6,
+      lastCare: today, streak: 2,
+      days: { [today]: { memo: '지난 규칙으로 남긴 기록', mood: 'happy', rewarded: true, care: paid } },
+      coinDays: { [today]: { entry: true, care: paid } },
+    };
+    const s = restore(JSON.stringify(prior));
+    assert.deepEqual(s.days[today].care, paid);
+    assert.deepEqual(s.coinDays[today].care, paid);
+    for (const id of Object.keys(actions)) assert.equal(care(s, id, today), false);
+    assert.deepEqual([s.coins, s.runXp, s.streak], [6, 16, 2]);
+    assert.equal(care(s, 'pet', tomorrow), true);
+    assert.equal(care(s, 'water', tomorrow), false);
+    assert.deepEqual([s.coins, s.runXp, s.streak], [8, 20, 3]);
+    assert.deepEqual(s.days[today].care, paid);
+    assert.deepEqual(s.days[tomorrow].care, ['pet']);
   }
 });

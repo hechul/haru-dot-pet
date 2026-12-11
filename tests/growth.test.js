@@ -47,11 +47,11 @@ for (const id of ['rabbit', 'fox', 'dragon']) {
       assert.equal(forms[stageId].xp, xp);
       assert.equal(forms[stageId].route, id);
       assert.ok(forms[stageId].line);
-      pet.runXp = xp - 4;
-      assert.ok(care(pet, 'water', shiftDay(adoption, index)));
-      assert.equal(pet.runXp, xp - 2);
+      pet.runXp = xp - 8;
+      assert.ok(care(pet, 'water', shiftDay(adoption, index * 2)));
+      assert.equal(pet.runXp, xp - 4);
       assert.ok(!pet.unlocked.includes(stageId));
-      assert.ok(care(pet, 'rest', shiftDay(adoption, index)));
+      assert.ok(care(pet, 'rest', shiftDay(adoption, index * 2 + 1)));
       assert.equal(pet.runXp, xp);
       assert.equal(pet.form, stageId);
     });
@@ -64,16 +64,16 @@ for (const id of ['rabbit', 'fox', 'dragon']) {
   });
 }
 
-test('care alone can hatch on day two and offer route selection on day six', () => {
+test('care alone can hatch on day four and offer route selection on day twelve', () => {
   const pet = fresh(adoption);
-  for (let day = 0; day < 6; day++) {
-    for (const key of Object.keys(actions)) assert.ok(care(pet, key, shiftDay(adoption, day)));
-    assert.equal(pet.form, day === 0 ? 'egg' : 'blob');
-    if (day < 5) assert.equal(chooseRoute(pet, 'rabbit'), false);
+  for (let day = 0; day < 12; day++) {
+    assert.ok(care(pet, 'water', shiftDay(adoption, day)));
+    assert.equal(pet.form, day < 3 ? 'egg' : 'blob');
+    if (day < 11) assert.equal(chooseRoute(pet, 'rabbit'), false);
   }
   assert.equal(pet.runXp, 48);
   assert.equal(pet.route, null);
-  assert.equal(growthProgress(pet, shiftDay(adoption, 5)).estimatedDays, null);
+  assert.equal(growthProgress(pet, shiftDay(adoption, 11)).estimatedDays, null);
   assert.ok(chooseRoute(pet, 'rabbit'));
 });
 
@@ -81,7 +81,7 @@ test('the next guide milestone tracks actual unlocked forms and the manual choic
   const pet = beforeChoice();
   let rows = growthMilestones(pet);
   assert.deepEqual(rows.map((row) => row.xp), [0, 15, 45, 100, 190, 320, 480]);
-  assert.deepEqual(rows.map((row) => row.time), ['처음부터', '첫날~2일 차', '약 3일 차', '약 1주', '약 11일~2주', '약 3주', '약 4주']);
+  assert.deepEqual(rows.map((row) => row.time), ['처음부터', '약 2일 차', '약 4일 차', '약 8일', '약 2주', '약 3~4주', '약 5주']);
   assert.deepEqual(rows.filter((row) => row.reached).map(({ id }) => id), ['egg', 'blob']);
   assert.equal(rows.find((row) => row.next).id, 'route');
   assert.equal(rows.find((row) => row.next).label, '새 친구 만나기');
@@ -98,13 +98,13 @@ test('the next guide milestone tracks actual unlocked forms and the manual choic
 });
 
 test('the next XP gap uses a labeled estimate for new users and enforces the daily limit', () => {
-  assert.equal(DAILY_MAX_XP, 18);
+  assert.equal(DAILY_MAX_XP, 14);
   const pet = beforeChoice();
   assert.ok(chooseRoute(pet, 'dragon'));
   pet.runXp = 67;
   assert.deepEqual(growthProgress(pet, adoption), {
-    remainingXp: 33, estimatedDays: 3, minDays: 2, pace: 16,
-    paceLabel: '매일 기록 한 번과 돌보기 세 번 기준',
+    remainingXp: 33, estimatedDays: 3, minDays: 3, pace: 14,
+    paceLabel: '매일 기록 한 번과 돌보기 한 번 기준',
   });
 });
 
@@ -118,11 +118,11 @@ test('recent pace includes skipped days, excludes today and stays within daily c
   // Day three is skipped; today's work changes the remaining XP but not daily pace.
   assert.ok(saveEntry(pet, four, 'happy', '오늘은 아직 진행 중'));
   const p = growthProgress(pet, four);
-  assert.equal(p.pace, (10 + 2 + 0) / 3);
+  assert.equal(p.pace, (10 + 4 + 0) / 3);
   assert.equal(p.paceLabel, '최근 3일 활동 기준');
-  assert.equal(p.remainingXp, 33);
-  assert.equal(p.estimatedDays, 9);
-  assert.equal(p.minDays, 2);
+  assert.equal(p.remainingXp, 31);
+  assert.equal(p.estimatedDays, 7);
+  assert.equal(p.minDays, 3);
   assert.notEqual(growthProgress(pet, shiftDay(adoption, 12)).pace, 0);
 });
 
@@ -132,7 +132,7 @@ for (const [version, id] of [[3, 'cat'], [3, 'dog'], ...ROUTES.map(({ id }) => [
     old.v = version;
     old.name = '별하늘';
     delete old.notify; // Notification is maintained separately by the SDK storage key.
-    old.runXp = 186;
+    old.runXp = 182;
     old.route = id;
     old.form = id + '1';
     old.unlocked.push(id + '1');
@@ -222,7 +222,7 @@ test('storage upgrades a valid v4 through the existing queue before any new acti
   releaseMigration();
   assert.equal(await saved, true);
   assert.deepEqual(events.map(([key]) => key), [stateKey, stateKey, notifyKey]);
-  assert.deepEqual(events.slice(0, 2).map(([, v]) => { const s = JSON.parse(v); return [s.v, s.runXp]; }), [[7, 200], [7, 202]]);
+  assert.deepEqual(events.slice(0, 2).map(([, v]) => { const s = JSON.parse(v); return [s.v, s.runXp]; }), [[7, 200], [7, 204]]);
   assert.deepEqual(await store.load(), pet);
   assert.equal(events.length, 3);
 });
