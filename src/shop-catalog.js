@@ -9,12 +9,12 @@ export const SHOP_PALETTE = Object.freeze({
 // their shared baseline even when two sprites occupying a slot have different heights.
 // None of the envelopes touches the animal, reaction bubble, or earned souvenirs.
 export const SLOTS = Object.freeze({
-  rail:   { x: 50,  y: 16,  w: 34, h: 20, label: '창문 걸이' },
-  wall:   { x: 158, y: 22,  w: 22, h: 18, label: '오른쪽 벽' },
-  sill:   { x: 44 , y: 54,  w: 20, h: 16, label: '창턱' },
+  rail:   { x: 50,  y: 16,  w: 34, h: 20, label: '창문' },
+  sill:   { x: 44,  y: 54,  w: 20, h: 16, label: '창턱' },
+  wall:   { x: 158, y: 22,  w: 22, h: 18, label: '벽' },
   nook:   { x: 40,  y: 76,  w: 22, h: 24, label: '벽 아래' },
-  corner: { x: 8,   y: 94,  w: 22, h: 24, label: '왼쪽 마루' },
-  mat:    { x: 136, y: 122, w: 30, h: 14, label: '러그 옆' },
+  corner: { x: 8,   y: 94,  w: 22, h: 24, label: '마루' },
+  mat:    { x: 136, y: 122, w: 30, h: 14, label: '바닥(러그)' },
 });
 
 function item(id, name, price, description, slot, glyph) {
@@ -74,6 +74,33 @@ export const ITEMS = Object.freeze([
     '.OOOOOOOOO.', 'OHHHHHAAADO', '.OCH.OT.AO.', '.OHAPOSHAO.',
     '.ODDPOTAAO.', '.OAAAAAADO.', '.OOOOOOOOO.', '.OS.HHOOAO.',
     '.OBAPHSOAO.', '.OTDPHTODO.', 'OHHHHAAAADO', '.OO.....OO.',
+  ]),
+
+  item('sun-mobile', '햇살 모빌', 32, '해와 이슬 한 방울이 나란히 흔들려요.', 'rail', [
+    '.......O.......', '......AHA......', '....OOO.OOO....', '...H.......O...',
+    '..HCH......A...', '.HCCAH.....B...', '..HAA.....BCT..', '...A.......T...',
+  ]),
+  item('mini-cactus', '미니 선인장', 28, '크림빛 찻잔에 작은 선인장이 자라요.', 'sill', [
+    '....GT...', '..G.GST..', '.ST.ST.G.', '..TTSTST.', '....TT...',
+    '..OCCCHOO', '..OCHHA.O', '...ODDO..',
+  ]),
+  item('star-chart', '별 지도 액자', 48, '청록빛 종이에 별자리를 이어 그렸어요.', 'wall', [
+    '....AO.....', '...O..D....', '.OOOOOOOOO.', '.OHCCCCDAO.',
+    '.OCCTTBTDO.', '.OATBHSTDO.', '.OATTTCTDO.', '.OHHHAAADO.', '.OOOOOOOOO.',
+  ]),
+  item('little-hearth', '작은 난로', 56, '유리창 안에서 호박빛 불씨가 반짝여요.', 'nook', [
+    '......OHO..', '......OAO..', '......ODO..', '..OOOOOOO..',
+    '.OCHHHHAOO.', '.OHTTTTAOO.', '.OHTTHTAOO.', '.OHTCHHAOO.',
+    '.OHCCAAADO.', '.ODDDDDDDO.', '..OOOOOOO..', '..OO...OO..',
+  ]),
+  item('laundry-basket', '빨랫바구니', 24, '햇볕 냄새가 밴 수건을 포개 두었어요.', 'corner', [
+    '....OOO....', '...O...O...', '...O.CCHH..', '..CBCHHHA..',
+    '.OCCBBSHOO.', 'OHHHHHAAADO', '.OCHAHADAO.', '.OAHADAADO.',
+    '..OHADAOO..', '..OODDDOO..', '...OOOOO...',
+  ]),
+  item('knit-rug', '둥근 니트 러그', 40, '살구색 실을 둥글게 돌려 짠 러그예요.', 'mat', [
+    '....OOOOOOO....', '..OOCCHHHAAOO..', '.OCHPHAAPHAADO.', 'OCHPPHCCCHPPADO',
+    '.OHPHAAPPHPPDO.', '..OOAADADADOO..', '....OOOOOOO....',
   ]),
 ]);
 

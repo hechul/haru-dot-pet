@@ -1,5 +1,5 @@
 import { Pixel, PET_BLOB_XP, PET_ROUTE_XP, PET_ROUTES, PET_STAGE_XP } from './pixel.js';
-import { freshEconomy, rollEconomy, grantDailyCoins, addAdCoins, restoreEconomy } from './economy.js';
+import { freshEconomy, rollEconomy, grantDailyCoins, addAdCoins, restoreEconomy, restoreThemes } from './economy.js';
 
 export const moods = { happy: '기뻐요', soso: '평온해요', tired: '지쳤어요', angry: '속상해요' };
 export const actions = { water: '물 마시기', walk: '산책', rest: '쉬기', pet: '쓰다듬기' };
@@ -8,7 +8,7 @@ export const limit = 100;
 export const ENTRY_XP = 10;
 export const CARE_XP = 2;
 export const DAILY_MAX_XP = ENTRY_XP + CARE_XP * Object.keys(actions).length;
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
 const allowedRoutes = new Set(PET_ROUTES.map(({ id }) => id));
 
 export function dateKey(d) {
@@ -154,7 +154,7 @@ export function goal(s) {
   const next = options.find((o) => !s.unlocked.includes(o.id));
   if (!next) return { label: '모든 성장 완료', percent: 100, days: 0, targetXp: null };
   return {
-    label: next.id === 'route' ? '갈래 고르기' : forms[next.id].name,
+    label: next.id === 'route' ? '새 친구 만나기' : forms[next.id].name,
     targetXp: next.xp,
     percent: Math.min(100, (100 * s.xp) / next.xp),
     days: Math.max(0, Math.ceil((next.xp - s.xp) / DAILY_MAX_XP)),
@@ -219,7 +219,9 @@ export function restoreSnapshot(raw) {
     }
   }
   restoreEconomy(s, d, validDate);
+  restoreThemes(s, d);
   const upgraded = d.v < STATE_VERSION;
-  if (upgraded) reconcileGrowth(s);
+  // Growth thresholds changed in v5, not in this room update.
+  if (d.v < 5) reconcileGrowth(s);
   return { state: s, upgraded };
 }

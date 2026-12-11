@@ -52,7 +52,7 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onShop }) {
     <section className="growth" aria-label="내 펫 성장">
       <header className="growth-heading">
         {canChoose
-          ? <h2><button className="growth-choose" onClick={onRoute}>함께할 갈래 고르기 <span aria-hidden="true">›</span></button></h2>
+          ? <h2><button className="growth-choose" onClick={onRoute}>새 친구 만나기 <span aria-hidden="true">›</span></button></h2>
           : <h2>{complete ? '최종 모습과 함께 지내는 중' : next.label}</h2>}
         <p className="growth-xp">{xpText}</p>
       </header>
@@ -67,7 +67,7 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onShop }) {
         <div className="growth-actions">
           {canPreview && (
             <button className="growth-preview-link" onClick={onPreview}>
-              {PET_ROUTE_XP} XP에 갈래 고르기
+              {PET_ROUTE_XP} XP에 새 친구 만나기
             </button>
           )}
           {complete && <button className="growth-shop-link" onClick={onShop}>상점 보기 <span aria-hidden="true">›</span></button>}
@@ -87,7 +87,7 @@ export function GrowthGuide({ s }) {
         <div>
           <p className="growth-eyebrow">몽글이와 함께하는 시간</p>
           <h1 id="growth-guide-title">성장 가이드</h1>
-          <p>{chosen ? chosen.name + ' 갈래로 키우고 있어요.' : '알에서 시작해 나만의 갈래를 골라요.'}</p>
+          <p>{chosen ? chosen.name + ' 친구와 함께 지내요.' : '알에서 시작해 함께할 친구를 골라요.'}</p>
         </div>
         <span className="guide-seal"><Glyph id="book" size={24} /></span>
       </header>
@@ -106,15 +106,15 @@ export function GrowthGuide({ s }) {
         </tbody>
       </table>
       <p className="growth-guide-note">예상 시기는 처음부터 매일 최대 18 XP를 모을 때의 대략적인 기준이에요.</p>
-      <article className="growth-explainer" aria-label="XP와 갈래 규칙">
+      <article className="growth-explainer" aria-label="XP와 친구 선택">
         <h2>XP는 이렇게 모아요</h2>
         <ul>
           <li><span>기분 + 한 줄 기록 · 하루 1회</span><b>+10 XP</b></li>
           <li><span>물·산책·휴식·쓰다듬기 · 각각</span><b>+2 XP</b></li>
         </ul>
         <p><strong>하루 최대 18 XP.</strong> 한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.</p>
-        <h2>갈래는 내가 골라요</h2>
-        <p>{PET_ROUTE_XP} XP가 되면 고양이·강아지·토끼·여우·용 중 하나를 직접 골라요. 고른 뒤에는 같은 갈래의 4단계까지 누적 XP로 성장해요. 기분이나 돌봄으로 갈래가 바뀌지 않아요.</p>
+        <h2>친구는 내가 골라요</h2>
+        <p>{PET_ROUTE_XP} XP가 되면 고양이·강아지·토끼·여우·용 중 친구를 골라요. 고른 친구는 XP가 쌓이면 4단계까지 자라요. 기분이나 돌보기로 친구가 바뀌지는 않아요.</p>
       </article>
     </section>
   );
@@ -170,7 +170,7 @@ export function DexGroups({ s, onForm }) {
         <details className="dex-group dex-accordion" data-route-id={group.id} key={group.id} open={group.id === s.route}>
           <summary>
             <b>{group.name}</b>
-            {group.id === s.route && <small className="dex-my-route">내 갈래</small>}
+            {group.id === s.route && <small className="dex-my-route">내 친구</small>}
             <span className="dex-route-count">{group.stages.filter(id => s.unlocked.includes(id)).length}/4</span>
           </summary>
           <DexTiles s={s} stages={group.stages} onForm={onForm} />

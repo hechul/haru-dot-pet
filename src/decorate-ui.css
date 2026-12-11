@@ -1,95 +1,144 @@
 .room-decor {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   color: #3d4137;
 }
 .decor-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  flex-wrap: wrap;
-  border-top: 1px solid #e6ddc9;
-  padding-top: 12px;
-}
-.decor-summary > div {
   display: grid;
-  gap: 2px;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0 3px;
+  border-top: 1px solid #e6ddc9;
 }
-.decor-summary strong { font-size: 15px; }
-.room-decor .decor-tip, .decor-empty p {
-  margin: 0;
+.decor-thumb {
+  overflow: hidden;
+  border-radius: 9px;
+  background: #f1e5cc;
+}
+.decor-thumb canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.decor-overview {
+  min-width: 0;
+}
+.decor-overview > strong {
+  display: block;
+  font-size: 15px;
+}
+.room-decor .decor-overview p {
+  margin: 2px 0 5px;
   color: #655e4e;
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.4;
+}
+.decor-locations {
+  display: grid;
+  gap: 5px;
+}
+.decor-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.decor-locations button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 5px;
+  border: 1px solid #e2d7c1;
+  border-radius: 8px;
+  background: #fffdf7;
+  color: #585446;
+  font-size: 12px;
+  font-weight: 650;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.decor-groups { display: grid; gap: 13px; }
-.room-decor .decor-group { padding: 0; }
-.decor-group h3 {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .015em;
-  margin: 0 0 4px 2px;
-  color: #575f50;
+.decor-locations button[aria-pressed='true'] {
+  background: #e9efe2;
+  border-color: #aec0a4;
+  color: #385b4c;
 }
-.decor-group ul {
+.decor-locations .decor-theme-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+}
+.decor-theme-link small { font-size: 11px; }
+.decor-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   list-style: none;
   padding: 0;
   margin: 0;
-  border-radius: 12px;
-  background: #fffdf7;
-  border: 1px solid #e2d9c6;
 }
-.decor-group li + li { border-top: 1px solid #ece5d6; }
-.room-decor .decor-item {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 34px;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px 5px 6px;
+.decor-choice {
   min-width: 0;
-  min-height: 52px;
-  width: 100%;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
 }
-.decor-item:focus-visible, .decor-shop-link:focus-visible { outline-offset: 1px; }
-.decor-item .decor-icon, .decor-empty-icon {
+.decor-choice-card {
   display: grid;
-  place-items: center;
-  height: 40px;
-  border-radius: 8px;
-  background: #f6f0df;
-}
-.decor-item-label {
-  display: grid;
+  justify-items: center;
+  align-content: start;
   gap: 2px;
+  padding: 6px;
+  width: 100%;
+  height: 100%;
   min-width: 0;
+  border: 1px solid #e2d9c6;
+  border-radius: 10px;
+  background: #fffdf7;
+  text-align: center;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.decor-item-label strong { font-size: 14px; }
-.decor-item-label small { font-size: 11px; color: #6b6659; }
-.decor-item[aria-checked='true'] .decor-item-label small {
+.decor-choice-card[aria-pressed='true'] {
+  border-color: #9ab194;
+  background: #edf1e5;
+}
+.decor-choice-card > strong { font-size: 13px; }
+.decor-choice-card > small { font-size: 11px; }
+.decor-choice-card[aria-pressed='true'] > small {
   color: #316351;
   font-weight: 700;
 }
-.decor-empty {
-  padding: 16px 8px 12px;
+.decor-choice-icon {
   display: grid;
-  justify-items: center;
-  gap: 5px;
-  text-align: center;
+  place-items: center;
+  width: 100%;
+  height: 40px;
+  border-radius: 6px;
+  background: #f4ecd9;
 }
-.decor-empty-icon { width: 58px; height: 52px; margin-bottom: 5px; }
-.decor-empty h3 { font-size: 15px; margin: 0; }
+.decor-choice-icon.empty-icon {
+  border: 1px dashed #ccbea3;
+  background: transparent;
+  font-size: 20px;
+  color: #746750;
+}
+.decor-choice-card .theme-thumbnail {
+  width: 100%;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #f3ebd9;
+}
 .room-decor .decor-shop-link {
+  min-height: 44px;
+  padding-inline: 4px;
+  color: #385b4c;
+  font-weight: 650;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.room-decor .decor-shop-all {
   width: 100%;
   min-height: 44px;
   border: 1px solid #cad7c7;
@@ -99,4 +148,3 @@
   font-size: 14px;
   font-weight: 700;
 }
-.decor-shop-link span { margin-inline-start: 3px; }

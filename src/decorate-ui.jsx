@@ -1,65 +1,77 @@
-import React from 'react';
-import { Balance } from './shop.jsx';
+import React, { useState } from 'react';
+import { Balance, ThemeThumbnail } from './shop.jsx';
 import { ItemIcon } from './shop-art.jsx';
 import { ITEMS, SLOTS } from './shop-catalog.js';
+import { ROOM_THEMES, findTheme } from './room-themes.js';
 import './decorate-ui.css';
 
-// A view of the existing inventory. Placement and persistence belong to the caller.
-export function RoomDecor({ s, onToggle, onShop }) {
-  const owned = ITEMS.filter((item) => s.items.includes(item.id));
-  const placedCount = owned.filter((item) => s.placed[item.slot] === item.id).length;
+function DecorChoice({ name, artwork, active, owned, price, onApply, onShop }) {
+  return (
+    <li className="decor-choice">
+      {owned ? (
+        <button type="button" className="decor-choice-card" aria-label={name} aria-pressed={active} onClick={onApply}>
+          {artwork}
+          <strong>{name}</strong>
+          <small aria-hidden="true">{active ? '✓ 적용 중' : '선택하기'}</small>
+        </button>
+      ) : (
+        <div className="decor-choice-card locked">
+          {artwork}
+          <strong>{name}</strong>
+          <small>별조각 {price}개</small>
+          <button type="button" className="decor-shop-link" aria-label={name + ' 상점에서 보기'} onClick={onShop}>상점에서 보기</button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function RoomDecor({ s, preview, onChoose, onTheme, onShop }) {
+  const [location, setLocation] = useState('rail');
+  const inThemes = location === 'theme';
+  const themes = ROOM_THEMES;
+  const slotItems = ITEMS.filter((item) => item.slot === location);
   return (
     <div className="room-decor">
       <div className="decor-summary">
-        <div>
-          <strong>내 소품 {owned.length}개</strong>
-          {owned.length > 0 && <small>지금 방에 {placedCount}개</small>}
+        <div className="decor-thumb" aria-hidden="true">{preview}</div>
+        <div className="decor-overview">
+          <strong>내 방을 꾸며요</strong>
+          <p>자리마다 소품 하나를 놓을 수 있어요.</p>
+          <Balance coins={s.coins} />
         </div>
-        <Balance coins={s.coins} />
       </div>
-      {owned.length === 0 ? (
-        <div className="decor-empty">
-          <span aria-hidden="true" className="decor-empty-icon"><ItemIcon item="button-pot" /></span>
-          <h3>아직 소품이 없어요</h3>
-          <p>상점에서 첫 소품을 골라 방에 놓아 보세요.</p>
+      <div className="decor-locations" role="group" aria-label="꾸밀 위치">
+        <button type="button" className="decor-theme-link" aria-pressed={inThemes} onClick={() => setLocation('theme')}>
+          <span>방 테마</span><small>{findTheme(s.theme).name}</small>
+        </button>
+        <div className="decor-slot-grid">
+          {Object.entries(SLOTS).map(([id, { label }]) => (
+            <button type="button" key={id} aria-pressed={location === id} onClick={() => setLocation(id)}>{label}</button>
+          ))}
         </div>
+      </div>
+      {inThemes ? (
+        <ul className="decor-choice-grid" aria-label="방 테마 선택">
+          {themes.map((theme) => (
+            <DecorChoice key={theme.id} name={theme.name} artwork={<ThemeThumbnail theme={theme} />}
+              active={s.theme === theme.id} owned={s.themes.includes(theme.id)} price={theme.price}
+              onApply={() => onTheme(theme.id)} onShop={() => onShop('theme', theme.id)} />
+          ))}
+        </ul>
       ) : (
-        <>
-          <p className="decor-tip">같은 자리에 다른 소품을 놓으면 먼저 놓은 소품은 보관돼요.</p>
-          <div className="decor-groups">
-            {Object.entries(SLOTS).map(([slot, { label }]) => {
-              const items = owned.filter((item) => item.slot === slot);
-              if (!items.length) return null;
-              return (
-                <section key={slot} data-slot={slot} className="decor-group" aria-labelledby={'decor-slot-' + slot}>
-                  <h3 id={'decor-slot-' + slot}>{label}</h3>
-                  <ul>
-                    {items.map((item) => {
-                      const isOn = s.placed[slot] === item.id;
-                      return (
-                        <li key={item.id}>
-                          <button type="button" role="switch" aria-checked={isOn}
-                            aria-label={item.name + ' 배치'} data-item={item.id}
-                            className="decor-item" onClick={() => onToggle(item)}>
-                            <span className="decor-icon"><ItemIcon item={item} scale={3} /></span>
-                            <span className="decor-item-label">
-                              <strong>{item.name}</strong><small>{isOn ? '방에 놓임' : '보관 중'}</small>
-                            </span>
-                            <span className="switch-track" aria-hidden="true" />
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-        </>
+        <ul className="decor-choice-grid" aria-label={SLOTS[location].label + ' 소품 선택'}>
+          <DecorChoice name="비우기" artwork={<span className="decor-choice-icon empty-icon" aria-hidden="true">—</span>}
+            active={!s.placed[location]} owned onApply={() => onChoose(location, null)} />
+          {slotItems.map((item) => (
+            <DecorChoice key={item.id} name={item.name}
+              artwork={<span className="decor-choice-icon" aria-hidden="true"><ItemIcon item={item} scale={2} /></span>}
+              active={s.placed[location] === item.id} owned={s.items.includes(item.id)} price={item.price}
+              onApply={() => onChoose(location, item.id)} onShop={() => onShop('item', item.id)} />
+          ))}
+        </ul>
       )}
-      <button type="button" className="decor-shop-link" onClick={onShop}>
-        {owned.length ? '상점 가기' : '상점 보기'} <span aria-hidden="true">›</span>
-      </button>
+      <button type="button" className="decor-shop-all" onClick={() => onShop()}>상점 가기 <span aria-hidden="true">›</span></button>
     </div>
   );
 }

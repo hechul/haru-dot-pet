@@ -19,7 +19,7 @@ import { ROUTES } from './growth.js';
 import { PET_ROUTE_XP, PET_STAGE_XP } from './pixel.js';
 import { DexGroups, GrowthCard, GrowthGuide } from './growth-ui.jsx';
 import { CoinIcon, Shop } from './shop.jsx';
-import { AD_COINS, COIN_NAME, JOURNAL_COINS, buyItem, toggleItem } from './economy.js';
+import { AD_COINS, COIN_NAME, JOURNAL_COINS, applyTheme, buyItem, buyTheme, chooseRoomItem, toggleItem } from './economy.js';
 import { TodayAds } from './ads-shelf.jsx';
 import { RoomDecor } from './decorate-ui.jsx';
 import { JournalCard } from './journal-ui.jsx';
@@ -77,16 +77,14 @@ function RouteSheet({ close, confirm, preview = false }) {
     return (
       <Sheet title="다섯 친구 미리보기" close={close} className="route-sheet">
         <p>{PET_ROUTE_XP} XP에 직접 골라요. 지금은 어떤 친구가 있는지 둘러볼 수 있어요.</p>
-        <div className="route-options" aria-label="다섯 갈래">
-          {ROUTES.map((route) => (
-            <RoutePortrait key={route.id} {...route} name={route.id === 'dragon' ? '용' : route.name} />
-          ))}
+        <div className="route-options" aria-label="다섯 친구">
+          {ROUTES.map((route) => <RoutePortrait key={route.id} {...route} />)}
         </div>
       </Sheet>
     );
   }
   return (
-    <Sheet title="함께할 갈래" close={close} className="route-sheet">
+    <Sheet title="함께할 친구" close={close} className="route-sheet">
       <form onSubmit={(event) => { event.preventDefault(); if (selected) confirm(selected); }}>
         <p>다섯 친구 중 하나를 골라요. 첫 모습은 {PET_STAGE_XP[0]} XP에 열려요.</p>
         <fieldset className="route-options" aria-label="함께할 친구">
@@ -105,7 +103,7 @@ function RouteSheet({ close, confirm, preview = false }) {
             </label>
           ))}
         </fieldset>
-        <button className="primary route-confirm" disabled={!selected}>이 갈래로 키우기</button>
+        <button className="primary route-confirm" disabled={!selected}>이 친구로 키우기</button>
       </form>
     </Sheet>
   );
@@ -121,6 +119,7 @@ export function Diary() {
     [shareText, setShareText] = useState('');
   const [reaction, react] = useState(0);
   const [purchase, setPurchase] = useState(null);
+  const [shopJump, setShopJump] = useState(null);
   const [careStatus, setCareStatus] = useState('');
   const [nameStatus, setNameStatus] = useState('');
   const [decorStatus, setDecorStatus] = useState('');
@@ -268,7 +267,8 @@ export function Diary() {
     setArchiveView('growth');
     changeTab('archive');
   }
-  function changeTab(nextTab) {
+  function changeTab(nextTab, jumpTo = null) {
+    if (nextTab === 'shop') setShopJump(jumpTo);
     if (tab === nextTab) return;
     setTab(nextTab);
     tell('');
@@ -321,7 +321,9 @@ export function Diary() {
         <Shop
           s={s}
           status={status}
-          onSelect={(item) => { setPurchase(item); open('purchase'); }}
+          jumpTo={shopJump}
+          onSelect={(kind, product) => { setPurchase({ kind, ...product }); open('purchase'); }}
+          onTheme={(id) => update((st) => applyTheme(st, id), '방 테마를 바꿨어요.')}
           onToggle={(item) => update(
             (st) => toggleItem(st, item.id),
             s.placed[item.slot] === item.id ? item.name + '을(를) 방에서 뺐어요.' : item.name + '을(를) 방에 두었어요.',
@@ -342,7 +344,7 @@ export function Diary() {
           </header>
           <div className="room-scene">
             <button className="scene" aria-label="펫 쓰다듬기" onClick={(event) => runCare('pet', event.currentTarget, true)}>
-              <Scene form={s.form} mood={row?.mood} stats={stats} reaction={reaction} placed={s.placed} />
+              <Scene form={s.form} mood={row?.mood} stats={stats} reaction={reaction} placed={s.placed} theme={s.theme} />
             </button>
             {chip && <span className="care-reward" aria-hidden="true"><CoinIcon size={15} />{describeReward(chip, COIN_NAME)}</span>}
           </div>
@@ -415,10 +417,12 @@ export function Diary() {
           <p className="purchase-price"><CoinIcon size={18} /> {COIN_NAME} {purchase.price}개를 써요.</p>
           <button
             className="primary purchase-confirm"
-            disabled={s.coins < purchase.price || s.items.includes(purchase.id)}
+            disabled={s.coins < purchase.price || (purchase.kind === 'theme' ? s.themes : s.items).includes(purchase.id)}
             onClick={() => {
-              update((st) => buyItem(st, purchase.id), purchase.name + ' 구매 완료! 이제 방에 둘 수 있어요.');
-              open('');
+              const buyingTheme = purchase.kind === 'theme';
+              const buy = buyingTheme ? buyTheme : buyItem;
+              const message = purchase.name + ' 구매 완료! ' + (buyingTheme ? '이제 방에 적용할 수 있어요.' : '이제 방에 둘 수 있어요.');
+              if (update((st) => buy(st, purchase.id), message).applied) open('');
             }}
           >구매 확정</button>
         </Sheet>
@@ -427,8 +431,10 @@ export function Diary() {
         <Sheet title="방 꾸미기" close={() => open('')} className="decorate-sheet">
           <RoomDecor
             s={s}
-            onToggle={(item) => update((st) => toggleItem(st, item.id), '', { source: 'decor' })}
-            onShop={() => { open(''); changeTab('shop'); }}
+            preview={<Scene form={s.form} mood={row?.mood} stats={stats} placed={s.placed} theme={s.theme} decorative />}
+            onChoose={(slot, id) => update((st) => chooseRoomItem(st, slot, id), '', { source: 'decor' })}
+            onTheme={(id) => update((st) => applyTheme(st, id), '', { source: 'decor' })}
+            onShop={(kind, id) => { open(''); changeTab('shop', kind && id ? 'shop-' + kind + '-' + id : null); }}
           />
           <p className="sheet-save-status" role="status">{decorStatus}</p>
         </Sheet>
@@ -499,7 +505,7 @@ export function Diary() {
       )}
       {modal === 'dex' && (
         <Sheet title="진화 도감" close={() => open('')} className="dex-sheet">
-          <p>내 갈래의 모습을 모아 변신해요. 잠긴 칸에서 목표 XP를 볼 수 있어요.</p>
+          <p>내 친구가 자라면 모습을 모을 수 있어요. 잠긴 칸에서 목표 XP를 확인해요.</p>
           <DexGroups
             s={s}
             onForm={(id) => {

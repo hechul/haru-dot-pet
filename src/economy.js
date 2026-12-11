@@ -1,4 +1,5 @@
 import { ITEMS, SLOTS } from './shop-catalog.js';
+import { DEFAULT_THEME, findTheme } from './room-themes.js';
 
 export const COIN_NAME = '별조각';
 export const JOURNAL_COINS = 3;
@@ -14,7 +15,10 @@ const amount = (value) => Number.isSafeInteger(value) && value >= 0;
 const distinct = (list) => new Set(list).size === list.length;
 
 export function freshEconomy(date) {
-  return { coins: 0, items: [], placed: {}, coinDate: date, coinDays: {}, adDate: date, adCount: 0 };
+  return {
+    coins: 0, items: [], placed: {}, coinDate: date, coinDays: {}, adDate: date, adCount: 0,
+    theme: DEFAULT_THEME, themes: [DEFAULT_THEME],
+  };
 }
 
 function dayLedger(s, date) {
@@ -69,14 +73,46 @@ export function buyItem(s, id) {
   return true;
 }
 
+export function chooseRoomItem(s, slot, id) {
+  if (!Object.hasOwn(SLOTS, slot)) return false;
+  if (id !== null && (findItem(id)?.slot !== slot || !s.items.includes(id))) return false;
+  if ((s.placed[slot] ?? null) === id) return false;
+  const placed = { ...s.placed };
+  if (id === null) delete placed[slot];
+  else placed[slot] = id;
+  s.placed = placed;
+  return true;
+}
+
 export function toggleItem(s, id) {
   const item = findItem(id);
   if (!item || !s.items.includes(id)) return false;
-  const placed = { ...s.placed };
-  if (placed[item.slot] === id) delete placed[item.slot];
-  else placed[item.slot] = id;
-  s.placed = placed;
+  return chooseRoomItem(s, item.slot, s.placed[item.slot] === id ? null : id);
+}
+
+export function buyTheme(s, id) {
+  const theme = findTheme(id);
+  if (!theme || s.themes.includes(id) || s.coins < theme.price) return false;
+  s.coins -= theme.price;
+  s.themes = [...s.themes, id];
   return true;
+}
+
+export function applyTheme(s, id) {
+  if (!findTheme(id) || !s.themes.includes(id) || s.theme === id) return false;
+  s.theme = id;
+  return true;
+}
+
+export function restoreThemes(s, d) {
+  if (d.v < 6) return;
+  if (
+    !Array.isArray(d.themes) || !distinct(d.themes) ||
+    !d.themes.includes(DEFAULT_THEME) || !d.themes.every(findTheme) ||
+    !d.themes.includes(d.theme)
+  ) throw Error('Invalid room themes');
+  s.themes = [...d.themes];
+  s.theme = d.theme;
 }
 
 export function restoreEconomy(s, d, validDate) {

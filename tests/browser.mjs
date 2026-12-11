@@ -4,6 +4,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { forms, fresh, shiftDay } from '../src/state.js';
 import { ROUTES } from '../src/growth.js';
+import { DEFAULT_THEME, ROOM_THEMES } from '../src/room-themes.js';
 import { ITEMS, SHOP_PALETTE, SLOTS, SPRITES } from '../src/shop-catalog.js';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
@@ -13,13 +14,13 @@ const artFiles = await readdir(artDir).catch((error) => {
   if (error.code === 'ENOENT') return [];
   throw error;
 });
-const releasedArt = [
-  'room',
+const petArt = [
   'egg',
   'baby',
   ...ROUTES.flatMap(({ id }) => [1, 2, 3, 4].map((n) => id + n)),
 ];
 if (process.env.REQUIRE_DIARY_ART === '1') {
+  const releasedArt = [...ROOM_THEMES.map(({art}) => art), ...petArt];
   assert.deepEqual(artFiles.toSorted(), releasedArt.map((id) => id + '.png').sort());
 }
 
@@ -76,7 +77,7 @@ try {
           drawImage.call(this, source, ...args);
           if (source instanceof HTMLImageElement) {
             const name = new URL(source.src).pathname.split('/').at(-1);
-            const layer = name === 'room.png' ? 'roomAsset' : 'petAsset';
+            const layer = /^room(?:-|\.)/.test(name) ? 'roomAsset' : 'petAsset';
             this.canvas.dataset[layer] = name;
             this.canvas.dataset.nearest = String(!this.imageSmoothingEnabled);
           }
@@ -212,7 +213,11 @@ try {
           .locator('.scene canvas[data-room-asset="room.png"][data-pet-asset="egg.png"][data-nearest="true"]')
           .waitFor();
       }
-      const preview = button('30 XP에 갈래 고르기');
+      const blankScene = page.locator('.room .scene canvas');
+      assert.equal(await blankScene.getAttribute('data-room-items'), '');
+      assert.equal(await blankScene.getAttribute('data-room-theme'), DEFAULT_THEME);
+      await screenshot('haru-theme-empty-390');
+      const preview = button('30 XP에 새 친구 만나기');
       const previewLines = await preview.evaluate((el) => {
         const text = document.createRange();
         text.selectNodeContents(el);
@@ -249,8 +254,9 @@ try {
       assert.equal(data.get(key), beforePreview);
       await button('꾸미기').click();
       const emptyDecor = page.getByRole('dialog', {name:'방 꾸미기'});
-      await emptyDecor.getByText('아직 소품이 없어요', {exact:true}).waitFor();
-      await emptyDecor.getByRole('button', {name:'상점 보기'}).waitFor();
+      assert.equal(await emptyDecor.getByRole('button', { name:'비우기' }).getAttribute('aria-pressed'), 'true');
+      assert.equal(await emptyDecor.getByRole('list', { name:'창문 소품 선택' }).getByRole('listitem').count(), 4);
+      await emptyDecor.getByRole('button', { name:'햇살 모빌 상점에서 보기' }).waitFor();
       await emptyDecor.getByRole('button', {name:'닫기'}).click();
       await button('기뻐요').click();
       await page.getByText('한 줄을 적어 주세요', {exact:true}).waitFor();
@@ -339,7 +345,7 @@ try {
       await button('도감').click();
       assert.equal(await page.locator('.dex button').count(), 22);
       if (process.env.REQUIRE_DIARY_ART === '1') {
-        for (const id of releasedArt.slice(1)) {
+        for (const id of petArt) {
           await page.locator('.dex canvas[data-pet-asset="' + id + '.png"][data-nearest="true"]').waitFor({state:'attached'});
         }
       }
@@ -448,9 +454,9 @@ try {
         await page.reload();
         await ready();
         assert.equal(await page.locator('.growth-xp').innerText(), '32 / 30 XP');
-        const openRoute = button('함께할 갈래 고르기');
-        const routeSheet = page.getByRole('dialog', { name: '함께할 갈래' });
-        const confirm = button('이 갈래로 키우기');
+        const openRoute = button('새 친구 만나기');
+        const routeSheet = page.getByRole('dialog', { name: '함께할 친구' });
+        const confirm = button('이 친구로 키우기');
         const cards = routeSheet.getByRole('radio');
         const cat = routeSheet.getByRole('radio', { name: '아기냥' });
         const dog = routeSheet.getByRole('radio', { name: '아기멍' });
@@ -526,7 +532,7 @@ try {
         const unlocked = dex.getByRole('button', { name: '아기 몽글이 수집함' });
         assert.equal(await unlocked.locator('canvas').evaluate((el) => getComputedStyle(el).filter), 'none');
         if (process.env.REQUIRE_DIARY_ART === '1') {
-          for (const id of releasedArt.slice(1)) {
+          for (const id of petArt) {
             await dex.locator('canvas[data-pet-asset="' + id + '.png"]').waitFor({state:'attached'});
           }
         }
@@ -578,7 +584,7 @@ try {
         await page.getByText('한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.', { exact: false }).waitFor();
         const guideBody = page.locator('.growth-explainer');
         const routeRules = guideBody.locator('p').last();
-        assert.match(await routeRules.innerText(), /고양이·강아지·토끼·여우·용 중 하나를 직접 골라요/);
+        assert.match(await routeRules.innerText(), /고양이·강아지·토끼·여우·용 중 친구를 골라요/);
         for (const paragraph of await page.locator('.growth-guide p').all()) {
           await assertParagraphWrapping(paragraph);
         }
@@ -660,7 +666,12 @@ try {
       async function testShopAndAds() {
         const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
         const fixture = fresh(stamp);
-        fixture.coins = 175;
+        fixture.v = 5;
+        delete fixture.theme;
+        delete fixture.themes;
+        fixture.items = ['button-pot'];
+        fixture.placed = { sill: 'button-pot' };
+        fixture.coins = 220;
         fixture.xp = 200;
         fixture.form = 'cat2';
         fixture.route = 'cat';
@@ -670,28 +681,55 @@ try {
         await page.reload();
         await ready();
 
+        await page.waitForFunction(async (key) => JSON.parse(await window.testRead(key)).v === 6, key);
+        assert.deepEqual(state().items, ['button-pot']);
+        assert.deepEqual(state().placed, { sill: 'button-pot' });
+        assert.deepEqual(state().themes, [DEFAULT_THEME]);
+
         await button('상점').click();
         await page.getByRole('heading', { name: '방 꾸미기 상점' }).waitFor();
-        assert.equal(await page.locator('.shop-item').count(), 12);
+        assert.equal(await page.locator('.shop-item[data-item]').count(), ITEMS.length);
+        assert.equal(await page.locator('.shop-item[data-theme]').count(), ROOM_THEMES.length);
+        assert.deepEqual(await page.locator('.shop-group[data-slot] > h2').allTextContents(),
+          Object.values(SLOTS).map(({label}) => label));
         await noOverflow();
         await assertBottomTabs('.shop-footnote');
 
+        const themeShelf = page.getByRole('region', {name: '방 테마'});
+        if (width === 390 && process.env.REVIEW_DIR) {
+          await themeShelf.evaluate((el) => el.scrollIntoView({block:'center'}));
+          await settle();
+          await screenshot('haru-theme-shop-390');
+        }
+        const theme = ROOM_THEMES.find(t => t.id === 'night');
+        await button(theme.name + ' 구매').click();
+        await page.getByRole('dialog', { name: theme.name + ' 구매' }).waitFor();
+        await button('구매 확정').click();
+        await button(theme.name + ' 적용하기').waitFor();
+        assert.equal(await button(theme.name + ' 적용하기').getAttribute('aria-pressed'), 'false');
+        assert.equal(state().theme, DEFAULT_THEME);
+        assert.ok(state().themes.includes(theme.id));
+
         const sample = ['button-pot', 'patch-rug', 'star-garland'].map(id => ITEMS.find(item => item.id === id));
-        for (const item of sample) {
+        const alternative = ITEMS.find(item => item.id === 'mini-cactus');
+        const purchases = [...sample.slice(1), alternative];
+        for (const item of purchases) {
           await button(item.name + ' 구매').click();
           await page.getByRole('dialog', { name: item.name + ' 구매' }).waitFor();
           await button('구매 확정').click();
+          if (item === alternative) continue;
           await button(item.name + ' 방에 두기').click();
           assert.equal(await button(item.name + ' 방에 두기').getAttribute('aria-pressed'), 'true');
         }
-        const remaining = fixture.coins - sample.reduce((sum, item) => sum + item.price, 0);
-        await button('보유 3').click();
-        assert.equal(await page.locator('.shop-item').count(), 3);
+        const remaining = fixture.coins - theme.price - purchases.reduce((sum, item) => sum + item.price, 0);
+        await button('보유 6').click();
+        assert.equal(await page.locator('.shop-item[data-item]').count(), 4);
+        assert.equal(await page.locator('.shop-item[data-theme]').count(), 2);
         await noOverflow();
         await button('오늘의 일기').click();
         await page.locator('.scene canvas').evaluate((canvas) => canvas.scrollIntoView({ block: 'center' }));
         const placement = page.locator('.scene canvas');
-        assert.equal(await placement.getAttribute('data-room-items'), sample.map(item => item.id).join(' '));
+        assert.deepEqual((await placement.getAttribute('data-room-items')).split(' ').sort(), sample.map(item => item.id).sort());
         await page.waitForFunction(() => document.querySelector('.scene canvas').dataset.roomAsset === 'room.png');
         const samples = sample.map((item) => {
           const slot = SLOTS[item.slot];
@@ -716,19 +754,52 @@ try {
 
         await button('꾸미기').click();
         const decor = page.getByRole('dialog', {name:'방 꾸미기'});
-        const plant = decor.getByRole('switch', {name:'단추 화분 배치'});
-        assert.equal(await plant.getAttribute('aria-checked'), 'true');
-        await screenshot('haru-polish-decor-390');
-        await plant.click();
-        assert.equal(await plant.getAttribute('aria-checked'), 'false');
-        assert.ok(!(await placement.getAttribute('data-room-items')).includes('button-pot'));
-        await plant.click();
-        assert.equal(await plant.getAttribute('aria-checked'), 'true');
-        await decor.getByRole('button', {name:'상점 가기'}).click();
+        const decorButton = (name) => decor.getByRole('button', {name, exact:true});
+        await decorButton('창턱').click();
+        const pot = decorButton('단추 화분');
+        const cactus = decorButton('미니 선인장');
+        const empty = decorButton('비우기');
+        const smallScene = decor.locator('.decor-thumb canvas');
+        assert.equal(await pot.getAttribute('aria-pressed'), 'true');
+        assert.equal(await empty.getAttribute('aria-pressed'), 'false');
+        await screenshot('haru-theme-decor-390');
+        await cactus.click();
+        assert.equal(await cactus.getAttribute('aria-pressed'), 'true');
+        assert.equal(await pot.getAttribute('aria-pressed'), 'false');
+        assert.ok((await smallScene.getAttribute('data-room-items')).includes('mini-cactus'));
+        assert.equal(state().placed.sill, 'mini-cactus');
+        await empty.click();
+        assert.equal(await empty.getAttribute('aria-pressed'), 'true');
+        assert.ok(!Object.hasOwn(state().placed, 'sill'));
+        assert.equal(state().items.length, 4);
+        await pot.click();
+        assert.equal(state().placed.sill, 'button-pot');
+
+        await decor.getByRole('button', {name:'방 테마'}).click();
+        const baseTheme = decorButton('노을 다락방');
+        const nightTheme = decorButton(theme.name);
+        assert.equal(await baseTheme.getAttribute('aria-pressed'), 'true');
+        await nightTheme.click();
+        assert.equal(await smallScene.getAttribute('data-room-theme'), 'night');
+        await baseTheme.click();
+        assert.equal(await smallScene.getAttribute('data-room-theme'), DEFAULT_THEME);
+        assert.equal(state().coins, remaining);
+        await nightTheme.click();
+        await decorButton('닫기').click();
+        await page.waitForFunction(() => document.querySelector('.scene canvas').dataset.roomAsset === 'room-night.png');
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settle();
+        await screenshot('haru-theme-night-390');
+
+        await button('꾸미기').click();
+        await decorButton('창턱').click();
+        await decorButton('호박빛 캔들 상점에서 보기').click();
         await page.getByRole('heading', {name:'방 꾸미기 상점'}).waitFor();
+        await page.waitForFunction(() => document.activeElement.id === 'shop-item-amber-candle');
         await page.reload();
         await ready();
         assert.deepEqual((await placement.getAttribute('data-room-items')).split(' ').sort(), sample.map(item => item.id).sort());
+        assert.equal(await placement.getAttribute('data-room-theme'), 'night');
         assert.equal(state().coins, remaining);
         assert.equal(state().xp, 200);
         const adButton = button('광고 보고 별조각 받기');
@@ -798,7 +869,8 @@ try {
         assert.equal(await page.locator('.ad-notice').count(), 0);
         await button('상점').click();
         await page.getByRole('heading', { name: '방 꾸미기 상점' }).waitFor();
-        assert.equal(await page.locator('.shop-item').count(), 12);
+        assert.equal(await page.locator('.shop-item[data-item]').count(), ITEMS.length);
+        assert.equal(await page.locator('.shop-item[data-theme]').count(), ROOM_THEMES.length);
         await assertBottomTabs('.shop-footnote');
         assert.ok(await button(ITEMS[0].name + ' 구매').isDisabled());
         await noOverflow();

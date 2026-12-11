@@ -83,6 +83,8 @@ test('the next guide milestone tracks actual unlocked forms and the manual choic
   assert.deepEqual(rows.map((row) => row.time), ['처음부터', '첫날', '약 2일 차', '약 4일 차', '약 8일 차', '약 2주', '약 3주']);
   assert.deepEqual(rows.filter((row) => row.reached).map(({ id }) => id), ['egg', 'blob']);
   assert.equal(rows.find((row) => row.next).id, 'route');
+  assert.equal(rows.find((row) => row.next).label, '새 친구 만나기');
+  assert.equal(goal(pet).label, '새 친구 만나기');
   assert.ok(chooseRoute(pet, 'fox'));
   rows = growthMilestones(pet);
   assert.equal(rows[3].label, '1단계 · 아기여우');
@@ -143,7 +145,7 @@ for (const [version, id] of [[3, 'cat'], [3, 'dog'], ...ROUTES.map(({ id }) => [
     assert.ok(rewardAd(old, shiftDay(adoption, 1)));
     assert.equal(old.xp, 200);
     const migrated = restore(JSON.stringify(old));
-    assert.deepEqual(migrated, { ...old, notify: true, v: 5, form: id + '2', unlocked: [...old.unlocked, id + '2'] });
+    assert.deepEqual(migrated, { ...old, notify: true, v: 6, form: id + '2', unlocked: [...old.unlocked, id + '2'] });
     assert.equal(goal(migrated).targetXp, 240);
     assert.ok(rewardAd(migrated, shiftDay(adoption, 1)));
     assert.equal(rewardAd(migrated, shiftDay(adoption, 1)), false);
@@ -213,7 +215,7 @@ test('storage upgrades a valid v4 through the existing queue before any new acti
   releaseMigration();
   assert.equal(await saved, true);
   assert.deepEqual(events.map(([key]) => key), [stateKey, stateKey, notifyKey]);
-  assert.deepEqual(events.slice(0, 2).map(([, v]) => { const s = JSON.parse(v); return [s.v, s.xp]; }), [[5, 200], [5, 202]]);
+  assert.deepEqual(events.slice(0, 2).map(([, v]) => { const s = JSON.parse(v); return [s.v, s.xp]; }), [[6, 200], [6, 202]]);
   assert.deepEqual(await store.load(), pet);
   assert.equal(events.length, 3);
 });

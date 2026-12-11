@@ -89,7 +89,7 @@ test('room slots replace, toggle off and reload without losing either owned item
   assert.deepEqual(restored.placed, {});
 });
 
-test('v2 diary migrates to v5, including route, forms, streak, care and memo', () => {
+test('v2 diary migrates to v6, including route, forms, streak, care and memo', () => {
   const s = fresh(today);
   const prev = shiftDay(today, -1);
   s.v = 2;
@@ -108,7 +108,7 @@ test('v2 diary migrates to v5, including route, forms, streak, care and memo', (
   }
   assert.equal(r.form, 'cat3');
   assert.deepEqual(r.unlocked, [...s.unlocked, 'cat3']);
-  assert.deepEqual([r.v, r.coins, r.items, r.placed], [5, 0, [], {}]);
+  assert.deepEqual([r.v, r.coins, r.items, r.placed], [6, 0, [], {}]);
   assert.equal(saveEntry(r, today, 'soso', '오늘 조금 수정'), true);
   assert.equal(care(r, 'pet', today), false);
   assert.deepEqual([r.coins, r.xp], [0, 350]);
@@ -146,10 +146,11 @@ test('corrupt shop or diary leaves original device progress untouched', async ()
   }
 });
 
-test('catalog has precisely twelve unique products in five or six named slots at bounded prices', () => {
-  assert.equal(ITEMS.length, 12);
-  assert.equal(new Set(ITEMS.map(({id}) => id)).size, 12);
-  assert.ok([5, 6].includes(Object.keys(SLOTS).length));
+test('catalog has exactly three unique products per location at bounded prices', () => {
+  assert.equal(ITEMS.length, 18);
+  assert.equal(new Set(ITEMS.map(({id}) => id)).size, 18);
+  assert.deepEqual(Object.keys(SLOTS), ['rail', 'sill', 'wall', 'nook', 'corner', 'mat']);
+  for (const slot of Object.keys(SLOTS)) assert.equal(ITEMS.filter(item => item.slot === slot).length, 3);
   for (const item of ITEMS) {
     assert.ok(item.name && item.description && item.glyph.length && Object.hasOwn(SLOTS, item.slot));
     assert.ok(Number.isInteger(item.price) && item.price >= 20 && item.price <= 60);

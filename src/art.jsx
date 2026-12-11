@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Pixel } from './pixel.js';
 import { drawPlacedItems } from './shop-catalog.js';
+import { DEFAULT_THEME, themeArt } from './room-themes.js';
 import { markReaction, reactionFrame } from './pet-reactions.js';
 
 // Each row is a row of square pixels. Digit 2 uses the contrasting highlight.
@@ -77,7 +78,21 @@ function paintStars(ctx, stars) {
   ctx.restore();
 }
 
-export function Scene({ form, mood, stats, reaction, placed, portrait = false, decorative = false }) {
+function paintEmptyRoom(ctx) {
+  for (const [ink, x, y, w, h] of [
+    ['#f5dfbd', 0, 0, 192, 94], ['#d5ac80', 0, 94, 192, 50],
+    ['#a97952', 0, 92, 192, 2], ['#b2835c', 46, 13, 97, 49],
+    ['#dfbb90', 48, 15, 93, 45], ['#e9dfbf', 51, 18, 87, 39],
+    ['#b48c63', 94, 18, 3, 39], ['#b48c63', 51, 35, 87, 3], ['#a97952', 44, 62, 100, 4],
+  ]) {
+    ctx.fillStyle = ink;
+    ctx.fillRect(x, y, w, h);
+  }
+  ctx.fillStyle = '#bd9168';
+  for (let y = 103; y < 144; y += 10) ctx.fillRect(0, y, 192, 1);
+}
+
+export function Scene({ form, mood, stats, reaction, placed, theme = DEFAULT_THEME, portrait = false, decorative = false }) {
   const canvas = useRef(null);
   const reactionClock = useRef({ serial: reaction, since: null });
   useEffect(() => {
@@ -87,19 +102,8 @@ export function Scene({ form, mood, stats, reaction, placed, portrait = false, d
   useEffect(() => {
     const ctx = canvas.current.getContext('2d');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const roomImage = portrait ? null : imageFor('room');
+    const roomImage = portrait ? null : imageFor(themeArt(theme));
     const petImage = imageFor(form);
-    let fallbackRoom;
-    function roomBackground() {
-      if (roomImage?.naturalWidth) return roomImage;
-      if (!fallbackRoom) {
-        fallbackRoom = document.createElement('canvas');
-        fallbackRoom.width = 96;
-        fallbackRoom.height = 64;
-        Pixel.roomSurface(['rug']).paint(fallbackRoom.getContext('2d'), 0, 0, 1);
-      }
-      return fallbackRoom;
-    }
     let lastPaint = -Infinity;
     let frame;
     function paint(now) {
@@ -126,7 +130,8 @@ export function Scene({ form, mood, stats, reaction, placed, portrait = false, d
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       if (!portrait) {
-        ctx.drawImage(roomBackground(), 0, 0, 192, 144);
+        if (roomImage?.naturalWidth) ctx.drawImage(roomImage, 0, 0, 192, 144);
+        else paintEmptyRoom(ctx);
         const moodLight = { happy: '#ffcb5529', soso: '#819e7529', tired: '#5a589a35', angry: '#859eb43d' }[
           mood
         ];
@@ -142,7 +147,7 @@ export function Scene({ form, mood, stats, reaction, placed, portrait = false, d
           ['jar', 147, 103],
           ['photo', 151, 42],
         ]) {
-          if (!stats[key]) continue;
+          if (!stats?.[key]) continue;
           glyphs[key].forEach((row, dy) =>
             Array.from(row).forEach((v, dx) => {
               if (v !== '0') {
@@ -199,12 +204,13 @@ export function Scene({ form, mood, stats, reaction, placed, portrait = false, d
     }
     frame = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(frame);
-  }, [form, mood, stats?.postcard, stats?.photo, stats?.jar, placed, portrait]);
+  }, [form, mood, stats?.postcard, stats?.photo, stats?.jar, placed, theme, portrait]);
   return (
     <canvas
       ref={canvas}
       width={portrait ? 64 : 192}
       height={portrait ? 64 : 144}
+      data-room-theme={portrait ? undefined : theme}
       data-room-items={portrait ? undefined : Object.values(placed || {}).join(' ')}
       aria-hidden={decorative || undefined}
       aria-label={decorative ? undefined : Pixel.FORMS[form].name + (portrait ? '' : '의 방')}

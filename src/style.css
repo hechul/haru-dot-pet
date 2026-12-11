@@ -669,10 +669,10 @@ main {
   max-width: 95%;
   max-height: 90%;
 }
-.shop-item h2 {
+.shop-item h3 {
   font-size: 15px;
   line-height: 1.35;
-  margin-top: 1px;
+  margin: 1px 0 0;
 }
 .shop-item p {
   color: #635b4d;
@@ -1217,4 +1217,28 @@ main {
   border-radius: 8px;
   width: fit-content;
   font-weight: 700;
+}
+
+.shop-group {
+  margin-top: 16px;
+}
+.shop-group > h2 {
+  margin-bottom: 6px;
+  color: #455848;
+  font-size: 16px;
+}
+.shop-item:focus {
+  outline: 2px solid #437365;
+  outline-offset: 1px;
+}
+.theme-thumbnail {
+  display: block;
+  max-width: 100%;
+  image-rendering: pixelated;
+}
+.shop-theme-item .theme-thumbnail {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #f3ebd9;
 }

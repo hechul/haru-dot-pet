@@ -126,7 +126,7 @@
     { id: 'dog', name: '강아지', intro: '작은 모험도 신나게 떠나는 친구' },
     { id: 'rabbit', name: '토끼', intro: '포근한 하루를 좋아하는 친구' },
     { id: 'fox', name: '여우', intro: '활기찬 이야기를 모으는 친구' },
-    { id: 'dragon', name: '아기 용', intro: '상상으로 구름을 그리는 친구' },
+    { id: 'dragon', name: '용', intro: '상상으로 구름을 그리는 친구' },
   ].map(Object.freeze));
 
   var FORMS = {

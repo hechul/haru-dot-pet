@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AD_COINS, AD_LIMIT, CARE_COINS, COIN_NAME, JOURNAL_COINS } from './economy.js';
-import { ITEMS } from './shop-catalog.js';
+import { ITEMS, SLOTS } from './shop-catalog.js';
+import { ROOM_THEMES } from './room-themes.js';
 import { ItemIcon } from './shop-art.jsx';
 
 const coinGlyph = ['0001000', '0012100', '0012100', '1123211', '0123210', '0102010', '0001000'];
@@ -23,9 +24,53 @@ export function Balance({ coins }) {
   );
 }
 
-export function Shop({ s, onSelect, onToggle, status }) {
+export function ThemeThumbnail({ theme }) {
+  return <img className="theme-thumbnail" width="384" height="288"
+    src={'/art/diary/' + theme.art + '.png'} alt="" />;
+}
+
+function ShopCard({ product, type, owns, applied, coins, onSelect, onApply }) {
+  const isTheme = type === 'theme';
+  const needed = Math.max(0, product.price - coins);
+  return (
+    <li className={'shop-item' + (isTheme ? ' shop-theme-item' : '')} id={'shop-' + type + '-' + product.id}
+      data-item={isTheme ? undefined : product.id} data-theme={isTheme ? product.id : undefined} tabIndex={-1}>
+      {isTheme
+        ? <ThemeThumbnail theme={product} />
+        : <div className={'shop-icon' + (applied ? ' in-room' : '')}><ItemIcon item={product} /></div>}
+      <h3>{product.name}</h3>
+      <p>{product.description}</p>
+      <div className="shop-controls">
+        {owns ? (
+          <>
+            <span className="shop-owned">{(product.price === 0 ? '기본' : '보유') + (applied ? ' · 적용 중' : '')}</span>
+            <button type="button" aria-label={product.name + (isTheme ? ' 적용하기' : ' 방에 두기')}
+              aria-pressed={applied} disabled={isTheme && applied} onClick={onApply}>
+              {isTheme ? (applied ? '적용 중' : '적용하기') : (applied ? '방에서 빼기' : '방에 두기')}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="shop-price"><CoinIcon size={15} /> {product.price}개</span>
+            <button type="button" aria-label={product.name + ' 구매'} disabled={needed > 0} onClick={onSelect}>구매</button>
+            {needed > 0 && <small className="shop-short">{COIN_NAME} {needed}개 더 필요해요</small>}
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function Shop({ s, jumpTo, onSelect, onToggle, onTheme, status }) {
   const [ownedOnly, setOwnedOnly] = useState(false);
-  const visible = ownedOnly ? ITEMS.filter((item) => s.items.includes(item.id)) : ITEMS;
+  useEffect(() => {
+    if (!jumpTo) return;
+    const card = document.getElementById(jumpTo);
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'center' });
+  }, [jumpTo]);
+  const themes = ROOM_THEMES.filter(({ id }) => !ownedOnly || s.themes.includes(id));
+  const items = ITEMS.filter(({ id }) => !ownedOnly || s.items.includes(id));
   return (
     <section className="shop" aria-labelledby="shop-title">
       <div className="shop-intro">
@@ -36,47 +81,38 @@ export function Shop({ s, onSelect, onToggle, status }) {
       <div className="shop-toolbar">
         <div className="shop-filter" aria-label="상품 보기">
           <button aria-pressed={!ownedOnly} onClick={() => setOwnedOnly(false)}>전체</button>
-          <button aria-pressed={ownedOnly} onClick={() => setOwnedOnly(true)}>보유 {s.items.length}</button>
+          <button aria-pressed={ownedOnly} onClick={() => setOwnedOnly(true)}>보유 {s.items.length + s.themes.length}</button>
         </div>
         <Balance coins={s.coins} />
       </div>
       {status && <p role="status" className="status shop-status">{status}</p>}
-      {visible.length === 0 ? (
-        <p className="shop-empty">아직 가지고 있는 소품이 없어요. 마음에 드는 소품을 골라 보세요.</p>
-      ) : (
+      <section className="shop-group" aria-labelledby="shop-theme-title">
+        <h2 id="shop-theme-title">방 테마</h2>
         <ul className="shop-grid">
-          {visible.map((item) => {
-            const owns = s.items.includes(item.id);
-            const placed = s.placed[item.slot] === item.id;
-            const needed = item.price - s.coins;
-            return (
-              <li className="shop-item" data-item={item.id} key={item.id}>
-                <div className={'shop-icon' + (placed ? ' in-room' : '')}>
-                  <ItemIcon item={item} />
-                </div>
-                <h2>{item.name}</h2>
-                <p>{item.description}</p>
-                {owns ? (
-                  <div className="shop-controls">
-                    <span className="shop-owned">{placed ? '보유 · 방에 놓임' : '보유'}</span>
-                    <button aria-label={item.name + ' 방에 두기'} aria-pressed={placed} onClick={() => onToggle(item)}>
-                      {placed ? '방에서 빼기' : '방에 두기'}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="shop-controls">
-                    <span className="shop-price"><CoinIcon size={15} /> {item.price}개</span>
-                    <button aria-label={item.name + ' 구매'} disabled={needed > 0} onClick={() => onSelect(item)}>
-                      구매
-                    </button>
-                    {needed > 0 && <small className="shop-short">{COIN_NAME} {needed}개 더 필요해요</small>}
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {themes.map((theme) => (
+            <ShopCard key={theme.id} type="theme" product={theme} coins={s.coins}
+              owns={s.themes.includes(theme.id)} applied={s.theme === theme.id}
+              onSelect={() => onSelect('theme', theme)} onApply={() => onTheme(theme.id)} />
+          ))}
         </ul>
-      )}
+      </section>
+      {Object.entries(SLOTS).map(([id, { label }]) => {
+        const here = items.filter((item) => item.slot === id);
+        if (!here.length) return null;
+        return (
+          <section className="shop-group" data-slot={id} key={id} aria-labelledby={'shop-slot-' + id}>
+            <h2 id={'shop-slot-' + id}>{label}</h2>
+            <ul className="shop-grid">
+              {here.map((item) => (
+                <ShopCard key={item.id} type="item" product={item} coins={s.coins}
+                  owns={s.items.includes(item.id)} applied={s.placed[id] === item.id}
+                  onSelect={() => onSelect('item', item)} onApply={() => onToggle(item)} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {ownedOnly && items.length === 0 && <p className="shop-empty">아직 가진 소품이 없어요. 전체에서 마음에 드는 소품을 골라 보세요.</p>}
       <p className="shop-footnote">일기 +{JOURNAL_COINS}, 돌보기마다 +{CARE_COINS}. {COIN_NAME}은 이 기기의 방 꾸미기에만 쓸 수 있어요.</p>
     </section>
   );
