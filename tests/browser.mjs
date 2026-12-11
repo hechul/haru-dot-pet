@@ -113,7 +113,7 @@ try {
       await ready();
       await settle();
       await noOverflow();
-      assert.equal(await page.title(), '하루도트펫');
+      assert.equal(await page.title(), '하루몽글');
       assert.ok(await button('오늘 기록 저장').isDisabled());
       assert.equal(await page.locator('.growth-xp').innerText(), '0 / 40 XP');
       const box = await button('오늘 기록 저장').boundingBox();

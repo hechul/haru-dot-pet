@@ -194,7 +194,7 @@ export function Diary() {
     window.scrollTo(0, 0);
   }
   async function share() {
-    const r = await sharePet('나의 하루도트펫 ' + s.name + ' · 함께 쓴 기록 ' + stats.count + '개');
+    const r = await sharePet('나의 하루몽글 ' + s.name + ' · 함께 쓴 기록 ' + stats.count + '개');
     if (r.via === 'manual') {
       setShareText(r.text);
       open('share');
@@ -205,13 +205,13 @@ export function Diary() {
       <header className="mast">
         <strong>
           <Glyph id="book" />
-          하루도트펫
+          하루몽글
         </strong>
         <button aria-label="설정" onClick={() => open('settings')}>
           <Glyph id="settings" />
         </button>
       </header>
-      <nav className="bottom-tabs" aria-label="하루도트펫 메뉴">
+      <nav className="bottom-tabs" aria-label="하루몽글 메뉴">
         <button aria-label="오늘의 일기" aria-current={tab === 'today' ? 'page' : undefined} onClick={() => changeTab('today')}>
           <Glyph id="pen" size={20} />
           오늘
