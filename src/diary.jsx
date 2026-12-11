@@ -129,6 +129,7 @@ export function Diary() {
   const [status, tell] = useState(''),
     [shareText, setShareText] = useState('');
   const [reaction, react] = useState(0);
+  const [carePlay, setCarePlay] = useState(null);
   const [purchase, setPurchase] = useState(null);
   const [shopJump, setShopJump] = useState(null);
   const [careStatus, setCareStatus] = useState('');
@@ -140,6 +141,7 @@ export function Diary() {
   const [returnToDex, setReturnToDex] = useState(false);
   const model = useRef(null);
   const chipValue = useRef(null);
+  const careSerial = useRef(0);
   const chipTimer = useRef(null);
   const toastTimer = useRef(null);
   const presented = useRef(null);
@@ -268,7 +270,12 @@ export function Diary() {
   }
   function runCare(id, trigger, playful = false) {
     const result = update((st, stamp) => care(st, id, stamp), '', { source: 'care', trigger });
-    if (playful && !result.applied) react((n) => n + 1);
+    if (result.applied) {
+      careSerial.current += 1;
+      setCarePlay({ serial: careSerial.current, action: id });
+    } else if (playful) {
+      react((n) => n + 1);
+    }
   }
   if (!s) return <main data-theme={theme} aria-busy="true">기록을 불러오는 중…</main>;
   const row = s.days[date],
@@ -364,7 +371,16 @@ export function Diary() {
           </header>
           <div className="room-scene">
             <button className="scene" aria-label="펫 쓰다듬기" onClick={(event) => runCare('pet', event.currentTarget, true)}>
-              <Scene form={s.form} mood={row?.mood} stats={stats} reaction={reaction} placed={s.placed} theme={s.theme} />
+              <Scene
+                form={s.form}
+                mood={row?.mood}
+                stats={stats}
+                reaction={reaction}
+                placed={s.placed}
+                theme={s.theme}
+                care={selectedCare || ''}
+                carePulse={carePlay}
+              />
             </button>
             {chip && <span className="care-reward" aria-hidden="true"><CoinIcon size={15} />{describeReward(chip, COIN_NAME)}</span>}
           </div>
@@ -391,7 +407,10 @@ export function Diary() {
                   className={done ? 'care-done' : blocked ? 'care-not-chosen' : undefined}
                   onClick={(event) => { if (!blocked) runCare(id, event.currentTarget); }}
                 >
-                  <span className="care-icon"><UiIcon name={id} size={21} />{done && <span aria-hidden="true" className="care-check">✓</span>}</span>
+                  <span className="care-icon">
+                    <img className="care-icon-img" src={'/art/care/' + id + '.png'} alt="" width="22" height="22" />
+                    {done && <span aria-hidden="true" className="care-check">✓</span>}
+                  </span>
                   <span>{label}</span>
                 </button>
               );
@@ -453,7 +472,7 @@ export function Diary() {
         <Sheet title="방 꾸미기" close={() => open('')} className="decorate-sheet">
           <RoomDecor
             s={s}
-            preview={<Scene form={s.form} mood={row?.mood} stats={stats} placed={s.placed} theme={s.theme} decorative />}
+            preview={<Scene form={s.form} mood={row?.mood} stats={stats} placed={s.placed} theme={s.theme} care={selectedCare || ''} decorative />}
             onChoose={(slot, id) => update((st) => chooseRoomItem(st, slot, id), '', { source: 'decor' })}
             onTheme={(id) => update((st) => applyTheme(st, id), '', { source: 'decor' })}
             onShop={(kind, id) => { open(''); changeTab('shop', kind && id ? 'shop-' + kind + '-' + id : null); }}

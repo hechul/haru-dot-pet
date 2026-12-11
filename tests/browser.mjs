@@ -17,7 +17,8 @@ const artFiles = await readdir(artDir).catch((error) => {
 const petArt = [
   'egg',
   'baby',
-  ...ROUTES.flatMap(({ id }) => [1, 2, 3, 4].map((n) => id + n)),
+  'baby-rest',
+  ...ROUTES.flatMap(({ id }) => [1, 2, 3, 4].flatMap((n) => [id + n, id + n + '-rest'])),
 ];
 if (process.env.REQUIRE_DIARY_ART === '1') {
   const releasedArt = [...ROOM_THEMES.map(({art}) => art), ...petArt];
@@ -426,7 +427,7 @@ try {
       await button('도감').click();
       assert.equal(await page.locator('.dex button').count(), 22);
       if (process.env.REQUIRE_DIARY_ART === '1') {
-        for (const id of petArt) {
+        for (const id of petArt.filter((name) => !name.endsWith('-rest'))) {
           await page.locator('.dex canvas[data-pet-asset="' + id + '.png"][data-nearest="true"]').waitFor({state:'attached'});
         }
       }
@@ -630,7 +631,7 @@ try {
         const unlocked = dex.getByRole('button', { name: '아기 몽글이 수집함' });
         assert.equal(await unlocked.locator('canvas').evaluate((el) => getComputedStyle(el).filter), 'none');
         if (process.env.REQUIRE_DIARY_ART === '1') {
-          for (const id of petArt) {
+          for (const id of petArt.filter((name) => !name.endsWith('-rest'))) {
             await dex.locator('canvas[data-pet-asset="' + id + '.png"]').waitFor({state:'attached'});
           }
         }
@@ -813,7 +814,8 @@ try {
         assert.equal(finished.coins, 79);
         assert.equal(finished.runStages.at(-1), 'cat4');
         if (process.env.REQUIRE_DIARY_ART === '1') {
-          await page.locator(location + '[data-pet-asset="cat4.png"]').waitFor();
+          // 쉬기를 골랐으니 진화한 펫도 누운 모습(cat4-rest)으로 이어진다.
+          await page.locator(location + '[data-pet-asset="cat4.png"], ' + location + '[data-pet-asset="cat4-rest.png"]').waitFor();
         }
         await page.evaluate(() => window.scrollTo(0, 0));
         await settle();

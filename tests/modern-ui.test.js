@@ -46,13 +46,21 @@ test('app styles use the local sans stack without standalone serif or remote fon
   }
 });
 
-test('only the background and the room seam use gradients', () => {
+test('only the page background and the room seam use gradients', () => {
   for (const file of readdirSync(src).filter(name => name.endsWith('.css'))) {
     const css = readFileSync(new URL(file, src), 'utf8');
     const gradients = [...css.matchAll(/gradient\([^;\n]+/g)].map(m => m[0]);
     assert.deepEqual(gradients, file === 'style.css' ? [
       'gradient(var(--page), var(--page-tail)) no-repeat 0 0 / 100% 100svh',
-      'gradient(to bottom, var(--stage-glow), transparent 9%, transparent 88%, var(--stage-glow))',
     ] : [], file);
   }
+});
+
+test('the room fades into the page instead of ending on a hard edge', () => {
+  // 방 그림은 위·아래를 알파로 풀어 아래 내용과 한 장면처럼 잇는다.
+  assert.equal([...style.matchAll(/mask-image: linear-gradient\(/g)].length, 2);
+  assert.match(style, /-webkit-mask-image: linear-gradient\(/);
+  assert.match(style, /#000 0,\s*#000 88%/);
+  assert.match(style, /transparent 100%/);
+  assert.doesNotMatch(style, /\.room-scene \{[^}]*background: var\(--stage-glow\);/);
 });

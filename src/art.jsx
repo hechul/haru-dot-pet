@@ -3,6 +3,7 @@ import { Pixel } from './pixel.js';
 import { drawPlacedItems } from './shop-catalog.js';
 import { DEFAULT_THEME, themeArt } from './room-themes.js';
 import { markReaction, reactionFrame } from './pet-reactions.js';
+import { careFrame, markCare, restIdleFrame } from './care-motion.js';
 
 // Each row is a row of square pixels. Digit 2 uses the contrasting highlight.
 const glyphs = {
@@ -92,13 +93,21 @@ function paintEmptyRoom(ctx) {
   for (let y = 103; y < 144; y += 10) ctx.fillRect(0, y, 192, 1);
 }
 
-export function Scene({ form, mood, stats, reaction, placed, theme = DEFAULT_THEME, portrait = false, decorative = false }) {
+export function Scene({
+  form, mood, stats, reaction, placed, theme = DEFAULT_THEME,
+  portrait = false, decorative = false, care = '', carePulse = null,
+}) {
   const canvas = useRef(null);
   const reactionClock = useRef({ serial: reaction, since: null });
+  const careClock = useRef({ serial: null, action: '', since: null, until: null });
   useEffect(() => {
     if (portrait) return;
     reactionClock.current = markReaction(reactionClock.current, reaction, performance.now());
   }, [reaction, portrait]);
+  useEffect(() => {
+    if (portrait || !carePulse) return;
+    careClock.current = markCare(careClock.current, carePulse.serial, carePulse.action, performance.now());
+  }, [carePulse, portrait]);
   useEffect(() => {
     const ctx = canvas.current.getContext('2d');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -108,25 +117,39 @@ export function Scene({ form, mood, stats, reaction, placed, theme = DEFAULT_THE
     let frame;
     function paint(now) {
       const since = reactionClock.current.since;
-      const motion = reactionFrame(portrait || since === null ? Infinity : now - since, reduced.matches);
+      const reactionMotion = reactionFrame(portrait || since === null ? Infinity : now - since, reduced.matches);
+      const state = portrait ? null : careClock.current;
+      const careMotion = portrait ? null : careFrame(state?.action, state?.since == null ? Infinity : now - state.since, reduced.matches);
+      const resting = !portrait && !careMotion?.active && care === 'rest' && form !== 'egg';
+      const idleRest = resting ? restIdleFrame(now) : null;
+      const motionCare = careMotion?.active ? careMotion : idleRest;
+      const active = reactionMotion.active || Boolean(motionCare?.active);
       const wasActive = ctx.canvas.dataset.reacting === 'true';
-      const minFrameDelay = motion.active && !reduced.matches ? 32 : 100;
+      const minFrameDelay = motionCare?.active && !reduced.matches ? 16 : active && !reduced.matches ? 32 : 100;
       if (
         (roomImage && !roomImage.complete) ||
         (petImage && !petImage.complete) ||
-        (motion.active === wasActive && now - lastPaint < minFrameDelay)
+        (active === wasActive && now - lastPaint < minFrameDelay)
       ) {
         frame = requestAnimationFrame(paint);
         return;
       }
       lastPaint = now;
       const t = reduced.matches || portrait ? 0 : now;
-      const active = motion.active;
       if (active !== wasActive) {
         if (active) ctx.canvas.dataset.reacting = 'true';
         else delete ctx.canvas.dataset.reacting;
       }
+      const showRest = Boolean(motionCare && motionCare.action === 'rest');
+      ctx.canvas.dataset.care = motionCare?.action || '';
+      ctx.canvas.dataset.resting = showRest ? 'true' : '';
+      const restImage = showRest ? imageFor((form === 'blob' ? 'baby' : form) + '-rest') : null;
+      const spriteImage = restImage?.naturalWidth ? restImage : petImage;
       const bob = t && !active ? Math.floor(t / 750) % 2 : 0;
+      const dx = motionCare?.dx || 0;
+      const dy = motionCare?.dy || 0;
+      const squash = motionCare?.squash || 1;
+      const tilt = motionCare?.tilt || 0;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       if (!portrait) {
@@ -148,33 +171,44 @@ export function Scene({ form, mood, stats, reaction, placed, theme = DEFAULT_THE
           ['photo', 151, 42],
         ]) {
           if (!stats?.[key]) continue;
-          glyphs[key].forEach((row, dy) =>
-            Array.from(row).forEach((v, dx) => {
+          glyphs[key].forEach((row, dy2) =>
+            Array.from(row).forEach((v, dx2) => {
               if (v !== '0') {
                 ctx.fillStyle = v === '1' ? '#95714e' : '#ffe4a2';
-                ctx.fillRect(x + dx * 2, y + dy * 2, 2, 2);
+                ctx.fillRect(x + dx2 * 2, y + dy2 * 2, 2, 2);
               }
             }),
           );
         }
         if (placed) drawPlacedItems(ctx, placed);
+      }
+      // --- 그림자 ---
+      if (!portrait) {
         ctx.fillStyle = '#704d393d';
-        const shadowWidth = (form === 'egg' ? 26 : form === 'blob' ? 32 : 42) - motion.lift;
-        const shadowLeft = 99 - Math.floor(shadowWidth / 2);
+        const wide = showRest ? 82 : form === 'egg' ? 26 : form === 'blob' ? 32 : 42;
+        const lift = reactionMotion.lift || 0;
+        const shadowWidth = wide - lift;
+        const shadowLeft = 96 - Math.floor(shadowWidth / 2) + dx;
         [7, 3, 0, 0, 3, 7].forEach((inset, row) => {
-          ctx.fillRect(shadowLeft + inset + row, 124 + row, shadowWidth - inset * 2, 1);
+          ctx.fillRect(shadowLeft + inset + row, 120 + row, shadowWidth - inset * 2, 1);
         });
       }
-      const x = portrait ? 0 : 64;
-      const y = portrait ? 0 : 70 - motion.lift;
-      if (motion.tilt) {
-        ctx.save();
-        ctx.translate(96, 127 - motion.lift);
-        ctx.rotate(motion.tilt);
-        ctx.translate(-96, -127 + motion.lift);
+      // --- 펫 ---
+      const x = portrait ? 0 : 64 + dx;
+      const y = portrait ? 0 : 66 - reactionMotion.lift - dy - bob;
+      ctx.save();
+      if (!portrait && motionCare?.flip) {
+        ctx.translate(192, 0);
+        ctx.scale(-1, 1);
       }
-      if (petImage?.naturalWidth) ctx.drawImage(petImage, x, y - bob, 64, 64);
-      else
+      if (!portrait && (squash !== 1 || tilt)) {
+        ctx.translate(96, 124 - reactionMotion.lift);
+        if (tilt) ctx.rotate(tilt);
+        if (squash !== 1) ctx.scale(1, squash);
+        ctx.translate(-96, -124 + reactionMotion.lift);
+      }
+      if (spriteImage?.naturalWidth) ctx.drawImage(spriteImage, x, y, 64, 64);
+      else if (!showRest)
         Pixel.petSprite(form, {
           eyes: active ? 'happy' : t && t % 3300 < 160 ? 'blink' : mood === 'tired' ? 'sleepy' : 'open',
           tail: Math.floor(t / 330) % 3,
@@ -182,20 +216,30 @@ export function Scene({ form, mood, stats, reaction, placed, theme = DEFAULT_THE
           pat: active,
           bob,
         }).paint(ctx, x, portrait ? 3 : y - 7, 1.6);
-      if (motion.tilt) ctx.restore();
-      if (!portrait) paintStars(ctx, motion.stars);
-      if (!portrait && (active || mood)) {
-        const face = glyphs[active ? 'pet' : mood];
-        const bubbleX = x + 64;
-        const bubbleY = 78;
+      else ctx.drawImage(petImage, x, y, 64, 64);
+      ctx.restore();
+      // --- 돌보기 이펙트 ---
+      if (motionCare?.bowl || (!motionCare?.active && care === 'water' && form !== 'egg')) {
+        drawBowl(ctx, 72, 113);
+      }
+      for (const print of motionCare?.prints || []) drawPrint(ctx, print);
+      for (const note of motionCare?.notes || []) drawNote(ctx, note);
+      for (const dropItem of motionCare?.drops || []) drawDrop(ctx, dropItem.x + dx, dropItem.y, dropItem.opacity);
+      for (const heart of motionCare?.hearts || []) drawHeart(ctx, heart.x + dx, heart.y, heart.opacity);
+      for (const z of motionCare?.zzz || []) drawZzz(ctx, z.x + dx, z.y, z.size, z.opacity);
+      if (!portrait) paintStars(ctx, reactionMotion.stars);
+      if (!portrait && !motionCare?.active && (reactionMotion.active || mood)) {
+        const face = glyphs[reactionMotion.active ? 'pet' : mood];
+        const bubbleX = x + 64 + (motionCare?.flip ? -14 : 0);
+        const bubbleY = 78 - dy;
         ctx.fillStyle = '#fff5d9';
         ctx.fillRect(bubbleX, bubbleY, 14, 12);
         ctx.fillRect(bubbleX + 2, bubbleY + 12, 3, 2);
-        face.forEach((row, dy) =>
-          Array.from(row).forEach((v, dx) => {
+        face.forEach((row, dy2) =>
+          Array.from(row).forEach((v, dx2) => {
             if (v !== '0') {
-              ctx.fillStyle = v === '2' ? '#644735' : active ? '#de967d' : tones[mood];
-              ctx.fillRect(bubbleX + 3 + dx, bubbleY + 3 + dy, 1, 1);
+              ctx.fillStyle = v === '2' ? '#644735' : reactionMotion.active ? '#de967d' : tones[mood];
+              ctx.fillRect(bubbleX + 3 + dx2, bubbleY + 3 + dy2, 1, 1);
             }
           }),
         );
@@ -204,7 +248,7 @@ export function Scene({ form, mood, stats, reaction, placed, theme = DEFAULT_THE
     }
     frame = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(frame);
-  }, [form, mood, stats?.postcard, stats?.photo, stats?.jar, placed, theme, portrait]);
+  }, [form, mood, stats?.postcard, stats?.photo, stats?.jar, placed, theme, portrait, care, carePulse]);
   return (
     <canvas
       ref={canvas}
@@ -216,4 +260,121 @@ export function Scene({ form, mood, stats, reaction, placed, theme = DEFAULT_THE
       aria-label={decorative ? undefined : Pixel.FORMS[form].name + (portrait ? '' : '의 방')}
     />
   );
+}
+
+/* --- 돌보기 픽셀 이펙트 --- */
+function px(ctx, x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+function stamp(ctx, x, y, rows, palette) {
+  ctx.fillStyle = palette['#'] || '#4a3228';
+  rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (ch === '.') continue;
+      const color = palette[ch];
+      if (color) { ctx.fillStyle = color; ctx.fillRect(x + i, y + j, 1, 1); }
+    }
+  });
+}
+
+function stampOutlined(ctx, x, y, rows, palette, ink = '#4a3228') {
+  ctx.fillStyle = ink;
+  for (let j = -1; j <= rows.length; j++) {
+    for (let i = -1; i <= rows[0].length; i++) {
+      let near = false;
+      for (let dj = -1; dj <= 1 && !near; dj++) {
+        for (let di = -1; di <= 1 && !near; di++) {
+          const r = rows[j + dj];
+          if (r && r[i + di] && r[i + di] !== '.') near = true;
+        }
+      }
+      if (near) ctx.fillRect(x + i, y + j, 1, 1);
+    }
+  }
+  stamp(ctx, x, y, rows, palette);
+}
+
+const Z_ROWS = ['#####', '...##', '..##.', '.##..', '#####'];
+const HEART_ROWS = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+const DROP_ROWS = ['..#..', '.###.', '#####', '#####', '.###.', '..#..'];
+const PRINT_ROWS = ['..#...#..', '..#...#..', '..#####..', '.#######.', '.#######.'];
+const BOWL_ROWS = [
+  '..################..',
+  '.#wwwwwwwwwwwwwwww#.',
+  '.#wwwwwwwwwwwwwwww#.',
+  '.#lllllllllllllllll#',
+  '.#cccccccccccccccc#.',
+  '..#cccccccccccccc#..',
+  '..#cccccccccccccc#..',
+  '...##############...',
+];
+const BOWL_PALETTE = { '#': '#4a3228', w: '#6fb2c4', l: '#b8e4ec', c: '#f0d9b2' };
+const Z_PALETTE = { '#': '#fff8e6' };
+const HEART_PALETTE = { '#': '#f2a89b' };
+const DROP_PALETTE = { '#': '#7fc2d2' };
+const PRINT_PALETTE = { '#': '#7a4d2c' };
+
+function drawZzz(ctx, x, y, size, opacity) {
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  stamp(ctx, x + 1, y + 1, Z_ROWS, { '#': '#7d5a44' });
+  stamp(ctx, x, y, Z_ROWS, Z_PALETTE);
+  void size;
+  ctx.restore();
+}
+
+function drawHeart(ctx, x, y, opacity) {
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  stampOutlined(ctx, x, y, HEART_ROWS, HEART_PALETTE, '#b9705f');
+  px(ctx, x + 2, y + 1, 2, 1, '#ffd9cf');
+  ctx.restore();
+}
+
+function drawDrop(ctx, x, y, opacity) {
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  stampOutlined(ctx, x, y, DROP_ROWS, DROP_PALETTE, '#4c7f8c');
+  px(ctx, x + 2, y + 2, 1, 1, '#e2f4f8');
+  ctx.restore();
+}
+
+function drawNote(ctx, x, y, opacity) {
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  px(ctx, x + 3, y, 1, 5, '#8a6448');
+  px(ctx, x + 4, y, 2, 1, '#8a6448');
+  px(ctx, x + 5, y + 1, 1, 2, '#8a6448');
+  px(ctx, x + 1, y + 4, 3, 2, '#e0b06a');
+  ctx.restore();
+}
+
+function drawPrint(ctx, print) {
+  ctx.save();
+  ctx.globalAlpha = print.opacity;
+  stamp(ctx, print.x, print.y, PRINT_ROWS, PRINT_PALETTE);
+  ctx.restore();
+}
+
+const BOWL2_ROWS = [
+  '...##########...',
+  '.##wwwwwwwwww##.',
+  '.#wllllllllllw#.',
+  '.#wwwwwwwwwwww #.'.replace(' ', ''),
+  '.#cccccccccccc#.',
+  '..#cccccccccc#..',
+  '...#cccccccc#...',
+  '....########....',
+];
+const BOWL2_PALETTE = { '#': '#46281a', w: '#5fa8bd', l: '#b8e4ec', c: '#c9794f' };
+
+function drawBowl(ctx, x, y) {
+  // 물그릇 — 둥근 사발에 물이 담긴 모습
+  stamp(ctx, x, y, BOWL2_ROWS, BOWL2_PALETTE);
+  px(ctx, x + 3, y + 7, 10, 1, '#8f5030');
+  px(ctx, x + 4, y + 1, 3, 1, '#e8f7fa');
+  px(ctx, x + 2, y + 4, 2, 1, '#e8b98a');
 }

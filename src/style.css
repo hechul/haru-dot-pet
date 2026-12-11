@@ -301,16 +301,28 @@ main {
   position: relative;
   overflow: hidden;
   margin-inline: calc(-1 * var(--side));
-  background: var(--stage-glow);
+  background: transparent;
 }
-.room-scene::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: linear-gradient(to bottom, var(--stage-glow), transparent 9%, transparent 88%, var(--stage-glow));
+/* 방 그림은 위·아래를 투명하게 풀어 페이지와 한 장면처럼 잇는다. */
+.room-scene .scene canvas {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 88%,
+    rgba(0, 0, 0, .72) 92%,
+    rgba(0, 0, 0, .38) 96%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 88%,
+    rgba(0, 0, 0, .72) 92%,
+    rgba(0, 0, 0, .38) 96%,
+    transparent 100%
+  );
 }
+
 .scene {
   display: block;
   width: 100%;
@@ -319,7 +331,6 @@ main {
   border-radius: inherit;
 }
 .scene:focus-visible { outline-offset: -3px; }
-.room-scene:focus-within::after { opacity: .55; }
 .scene canvas,
 .portrait canvas {
   display: block;
@@ -405,12 +416,19 @@ main {
   color: var(--muted);
 }
 .care-panel .care-not-chosen svg { color: var(--inactive); }
+.care-panel .care-not-chosen .care-icon-img { opacity: .45; filter: grayscale(.35); }
 .care-icon {
   position: relative;
   display: grid;
   place-items: center;
-  width: 24px;
+  width: 26px;
+  height: 24px;
+}
+.care-icon-img {
+  display: block;
+  width: 22px;
   height: 22px;
+  image-rendering: pixelated;
 }
 .care-check {
   position: absolute;
