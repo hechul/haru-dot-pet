@@ -110,15 +110,67 @@ try {
         page.evaluate(
           () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
         );
+      async function assertFirstScreen() {
+        const layout = await page.evaluate(() => {
+          const room = document.querySelector('.room');
+          const growth = document.querySelector('.growth');
+          const care = document.querySelector('.care-panel');
+          const nav = document.querySelector('.bottom-tabs');
+          const top = (node) => node.getBoundingClientRect().top;
+          const bottom = (node) => node.getBoundingClientRect().bottom;
+          return {
+            ordered: room.nextElementSibling === growth && growth.nextElementSibling === care,
+            bounds: [top(room), bottom(care), top(nav), bottom(nav), innerHeight],
+            scrolled: scrollY,
+            careButtons: care.querySelectorAll('button').length,
+            adsAfterCare: top(document.querySelector('.ad-shelf')) >= bottom(care),
+            heights: [...care.querySelectorAll('button')].map(el => el.getBoundingClientRect().height),
+          };
+        });
+        assert.ok(layout.ordered && layout.adsAfterCare, 'room, meter, care, then ads');
+        assert.equal(layout.scrolled, 0, 'first view does not scroll');
+        assert.equal(layout.careButtons, 4);
+        assert.ok(layout.heights.every(height => height >= 44));
+        assert.ok(layout.bounds[0] >= 0);
+        assert.ok(layout.bounds[1] <= layout.bounds[2], 'care is above the bottom tabs without scrolling');
+        assert.ok(Math.abs(layout.bounds[3] - layout.bounds[4]) < 1);
+      }
+      async function assertBottomTabs(lastSelector) {
+        const max = await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight);
+        for (const scroll of [0, Math.floor(max / 2), max]) {
+          await page.evaluate((y) => window.scrollTo(0, y), scroll);
+          await settle();
+          const e = await page.evaluate((selector) => {
+            const nav = document.querySelector('.bottom-tabs');
+            const tabs = nav.getBoundingClientRect();
+            return {
+              position: getComputedStyle(nav).position, top: tabs.top, bottom: tabs.bottom, viewport: innerHeight,
+              lastBottom: document.querySelector(selector).getBoundingClientRect().bottom,
+              hittable: nav.contains(document.elementFromPoint(Math.floor(innerWidth / 2), Math.floor(innerHeight - 10))),
+            };
+          }, lastSelector);
+          assert.equal(e.position, 'fixed');
+          assert.ok(Math.abs(e.bottom - e.viewport) < 1 && e.hittable);
+          if (scroll === max) assert.ok(e.lastBottom < e.top, 'end of tab is above the navigation');
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
       await page.goto(url);
       await ready();
       await settle();
       await noOverflow();
       assert.equal(await page.title(), '하루몽글');
       assert.ok(await button('오늘 기록 저장').isDisabled());
-      assert.equal(await page.locator('.growth-xp').innerText(), '0 / 40 XP');
+      assert.equal(await page.locator('.growth-xp').innerText(), '0 / 10 XP');
+      await assertFirstScreen();
+      await assertBottomTabs('.today .ad-shelf');
+      if (width === 390) {
+        await page.setViewportSize({ width, height: 720 });
+        await assertFirstScreen();
+        await page.setViewportSize({ width, height: 844 });
+      }
       const box = await button('오늘 기록 저장').boundingBox();
-      assert.ok(box.height >= 44 && box.y + box.height <= 844);
+      assert.ok(box.height >= 44);
       const scene = page.locator('.scene canvas');
       assert.deepEqual(await scene.evaluate((el) => [el.width, el.height]), [192, 144]);
       for (const id of ['room', 'egg'].filter((id) => artFiles.includes(id + '.png'))) {
@@ -160,7 +212,18 @@ try {
       await memo.dispatchEvent('compositionend');
       await button('오늘 기록 저장').click();
       await page.getByText('오늘의 햇살을 한 장 간직할게.').waitFor();
+      const firstHatch = page.getByRole('dialog', { name: '조금 더 자랐어요' });
+      await firstHatch.getByRole('heading', { name: '아기 몽글이' }).waitFor();
+      await firstHatch.getByRole('button', { name: '닫기' }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await assertFirstScreen();
+      const meter = page.getByRole('progressbar', { name: '성장 진행률' });
+      const beforeCare = Number(await meter.getAttribute('value'));
       await button('물 마시기').click();
+      assert.equal(await page.locator('.growth-xp').innerText(), '12 / 30 XP');
+      assert.ok(Number(await meter.getAttribute('value')) > beforeCare);
+      await assertFirstScreen();
+      await screenshot('haru-mongle-room-care-390');
       // Include reduced motion. A repeat tap must still draw its immediate heart.
       await page.waitForTimeout(1250);
       const beforeTap = await scene.evaluate((canvas) => canvas.toDataURL());
@@ -176,6 +239,7 @@ try {
       const title = page.getByRole('heading', { name: '기록 모아보기' });
       await button('기록 모아보기').click();
       await title.waitFor();
+      await assertBottomTabs('.archive .timeline:last-child');
       const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
       await button(stamp + ' 기뻐요').click();
       assert.equal(await page.locator('.paper p').textContent(), chosen + ' 또 만나자.');
@@ -220,7 +284,7 @@ try {
         assert.match(sent, /example.invalid/);
         await page.keyboard.press('Escape');
         const fixture = fresh(stamp);
-        fixture.xp = 38;
+        fixture.xp = 8;
         data.set(key, JSON.stringify(fixture));
         await page.reload();
         await ready();
@@ -267,11 +331,11 @@ try {
         await button('쉬기').click();
         await page.getByText('기기 저장을 확인할 수 없어요.', { exact: false }).waitFor();
         assert.equal(data.get(key), '{unreadable');
-        const choosing = { ...fresh(stamp), xp: 108, form: 'blob', unlocked: ['egg', 'blob'] };
+        const choosing = { ...fresh(stamp), xp: 32, form: 'blob', unlocked: ['egg', 'blob'] };
         data.set(key, JSON.stringify(choosing));
         await page.reload();
         await ready();
-        assert.equal(await page.locator('.growth-xp').innerText(), '108 / 100 XP');
+        assert.equal(await page.locator('.growth-xp').innerText(), '32 / 30 XP');
         const openRoute = button('함께할 갈래 고르기');
         const routeSheet = page.getByRole('dialog', { name: '함께할 갈래' });
         const confirm = button('이 갈래로 키우기');
@@ -312,15 +376,14 @@ try {
         }
         await routeSheet.getByRole('radio', { name: forms.dragon1.name }).click();
         assert.ok(await routeSheet.getByRole('radio', { name: forms.dragon1.name }).isChecked());
-        await screenshot('haru-mongle-five-routes-390');
         await cat.click();
         await confirm.click();
         await routeSheet.waitFor({ state: 'hidden' });
-        assert.equal(await page.locator('.growth-xp').innerText(), '108 / 180 XP');
-        assert.deepEqual([state().route, state().xp, state().form], ['cat', 108, 'blob']);
+        assert.equal(await page.locator('.growth-xp').innerText(), '32 / 70 XP');
+        assert.deepEqual([state().route, state().xp, state().form], ['cat', 32, 'blob']);
         await page.reload();
         await ready();
-        assert.equal(await page.locator('.growth-xp').innerText(), '108 / 180 XP');
+        assert.equal(await page.locator('.growth-xp').innerText(), '32 / 70 XP');
         await button('도감').click();
         const dex = page.getByRole('dialog', { name: '진화 도감' });
         const locks = dex.getByRole('button', { name: '잠긴 펫', exact: true });
@@ -328,7 +391,7 @@ try {
         assert.equal(await dex.locator('.dex-group').count(), 6);
         for (const lock of await locks.all()) {
           assert.ok(await lock.isDisabled());
-          assert.match(await lock.innerText(), /^\?\?\?\s+(180|350|600|900) XP$/);
+          assert.match(await lock.innerText(), /^\?\?\?\s+(70|140|240|380) XP$/);
           const silhouette = lock.locator('canvas');
           assert.equal(await silhouette.getAttribute('aria-label'), null);
           assert.equal(await silhouette.getAttribute('aria-hidden'), 'true');
@@ -347,12 +410,11 @@ try {
         }
         if (width === 390) {
           await dex.evaluate((el) => { el.scrollTop = 0; });
-          await screenshot('haru-mongle-dex-390');
         }
         await page.keyboard.press('Escape');
         const completed = {
           ...choosing,
-          xp: 910,
+          xp: 390,
           route: 'cat',
           form: 'cat4',
           unlocked: ['egg', 'blob', 'cat1', 'cat2', 'cat3', 'cat4'],
@@ -360,7 +422,7 @@ try {
         data.set(key, JSON.stringify(completed));
         await page.reload();
         await ready();
-        assert.equal(await page.locator('.growth-xp').innerText(), '910 XP');
+        assert.equal(await page.locator('.growth-xp').innerText(), '390 XP');
         assert.equal(
           await page.getByRole('progressbar', { name: '성장 진행률' }).getAttribute('value'),
           '100',
@@ -377,36 +439,36 @@ try {
         await confirm.click();
         await routeSheet.waitFor({ state: 'hidden' });
         assert.equal(state().route, newRoute);
-        assert.equal(state().xp, 108);
+        assert.equal(state().xp, 32);
         const growth = page.getByRole('region', { name: '내 펫 성장' });
-        await growth.getByText('72 XP 남음', { exact: true }).waitFor();
-        await growth.getByText('앞으로 약 5일', { exact: false }).waitFor();
+        await growth.getByText('38 XP 남음', { exact: true }).waitFor();
+        await growth.getByText('약 3일', { exact: false }).waitFor();
         await growth.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-        await screenshot('haru-mongle-growth-xp-390');
         await growth.getByRole('button', { name: '성장 가이드' }).click();
         const guide = page.getByRole('heading', { name: '성장 가이드', exact: true });
         await guide.waitFor();
         const table = page.getByRole('table', { name: '전체 성장 단계' });
         assert.equal(await table.locator('tbody tr').count(), 7);
         assert.deepEqual(await table.locator('tbody tr td:nth-child(2)').allTextContents(),
-          ['0 XP', '40 XP', '100 XP', '180 XP', '350 XP', '600 XP', '900 XP']);
-        assert.match(await table.locator('[aria-current="step"]').innerText(), /180 XP/);
+          ['0 XP', '10 XP', '30 XP', '70 XP', '140 XP', '240 XP', '380 XP']);
+        assert.match(await table.locator('[aria-current="step"]').innerText(), /70 XP/);
         await page.getByText('하루 최대 18 XP.', { exact: true }).waitFor();
         await page.getByText('한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.', { exact: false }).waitFor();
         await noOverflow();
-        await screenshot('haru-mongle-growth-guide-390');
+        await screenshot('haru-mongle-fast-guide-390');
+        await assertBottomTabs('.growth-explainer');
         await button('기록').click();
         await page.getByRole('heading', { name: '기록 모아보기' }).waitFor();
 
         // Fixture only: care crosses a threshold even with no diary or mood.
-        const beforeEvolve = { ...choosing, route: newRoute, xp: 178 };
+        const beforeEvolve = { ...choosing, route: newRoute, xp: 68 };
         data.set(key, JSON.stringify(beforeEvolve));
         await page.reload();
         await ready();
         await button('쉬기').click();
         const evolved = page.getByRole('dialog', { name: '조금 더 자랐어요' });
         await evolved.getByRole('heading', { name: forms[newRoute + '1'].name }).waitFor();
-        assert.equal(state().xp, 180);
+        assert.equal(state().xp, 70);
         assert.equal(state().form, newRoute + '1');
         assert.equal(state().days[stamp].memo, '');
         if (process.env.REQUIRE_DIARY_ART === '1') {
@@ -415,12 +477,30 @@ try {
         await evolved.getByRole('button', { name: '닫기' }).click();
         assert.equal(await page.getByText('즉시 성장', { exact: false }).count(), 0);
 
+        const previousProfile = {
+          ...fresh(stamp), v: 4, route: newRoute, xp: 200, name: '별콩', form: newRoute + '1',
+          unlocked: ['egg', 'blob', newRoute + '1'], coins: 58,
+          days: { [stamp]: { memo: '오래된 일기', mood: 'soso', rewarded: true, care: [] } },
+        };
+        data.set(key, JSON.stringify(previousProfile));
+        await page.reload();
+        await ready();
+        await page.getByRole('heading', {name:'별콩의 방'}).waitFor();
+        await page.locator('.room-meta').getByText(forms[newRoute + '2'].name, {exact: true}).waitFor();
+        assert.equal(await page.locator('.growth-xp').innerText(), '200 / 240 XP');
+        assert.equal(await memo.inputValue(), '오래된 일기');
+        await button('도감').click();
+        assert.ok(await dex.locator('[data-form="' + newRoute + '2"]').isEnabled());
+        assert.ok(await dex.locator('[data-form="' + newRoute + '3"]').isDisabled());
+        await page.keyboard.press('Escape');
+
+
         if (width === 390 && process.env.SCENE_REVIEW_DIR && process.env.REQUIRE_DIARY_ART === '1') {
           await mkdir(process.env.SCENE_REVIEW_DIR, { recursive: true });
           for (const { id: route, name } of ROUTES.filter(({id}) => !['cat', 'dog'].includes(id))) {
             const stages = [1, 2, 3, 4].map((stage) => route + stage);
             const collection = {
-              ...fresh(stamp), xp: 900, route, form: route + '4', unlocked: ['egg', 'blob', ...stages],
+              ...fresh(stamp), xp: 380, route, form: route + '4', unlocked: ['egg', 'blob', ...stages],
             };
             data.set(key, JSON.stringify(collection));
             await page.reload();
@@ -447,9 +527,9 @@ try {
         const fixture = fresh(stamp);
         fixture.coins = 175;
         fixture.xp = 200;
-        fixture.form = 'cat1';
+        fixture.form = 'cat2';
         fixture.route = 'cat';
-        fixture.unlocked = ['egg', 'blob', 'cat1'];
+        fixture.unlocked = ['egg', 'blob', 'cat1', 'cat2'];
         fixture.days[stamp] = { memo: '창밖을 보고 마음이 편안해졌다.', mood: 'soso', rewarded: true, care: [] };
         data.set(key, JSON.stringify(fixture));
         await page.reload();
@@ -459,7 +539,7 @@ try {
         await page.getByRole('heading', { name: '방 꾸미기 상점' }).waitFor();
         assert.equal(await page.locator('.shop-item').count(), 12);
         await noOverflow();
-        await screenshot('haru-shop-list-390');
+        await assertBottomTabs('.shop-footnote');
 
         const sample = ['button-pot', 'patch-rug', 'star-garland'].map(id => ITEMS.find(item => item.id === id));
         for (const item of sample) {
@@ -498,7 +578,6 @@ try {
             ink.every((channel, i) => ctx.getImageData(x, y, 1, 1).data[i] === channel),
           );
         }, samples);
-        await screenshot('haru-shop-room-390');
 
         await page.reload();
         await ready();
@@ -507,7 +586,6 @@ try {
         assert.equal(state().xp, 200);
         const adButton = button('광고 보고 별조각 받기');
         await adButton.evaluate((button) => button.scrollIntoView({ block: 'center' }));
-        await screenshot('haru-shop-ad-390');
         await page.evaluate(() => { window.rewardFixture.mode = 'dismiss-only'; });
         await adButton.click();
         await page.waitForFunction(() => window.rewardFixture.calls.length === 3);
@@ -562,6 +640,7 @@ try {
         await button('상점').click();
         await page.getByRole('heading', { name: '방 꾸미기 상점' }).waitFor();
         assert.equal(await page.locator('.shop-item').count(), 12);
+        await assertBottomTabs('.shop-footnote');
         assert.ok(await button(ITEMS[0].name + ' 구매').isDisabled());
         await noOverflow();
         await button('오늘의 일기').click();

@@ -461,9 +461,13 @@ dialog p {
   background: #f2d7cb;
 }
 
-/* The three-page diary keeps its tab bar within reach of a thumb. */
+/* Reserve the fixed navigation's full height on every tab. */
+:root {
+  --tab-clearance: calc(76px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: var(--tab-clearance);
+}
 main {
-  padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  padding-bottom: var(--tab-clearance);
 }
 .bottom-tabs {
   z-index: 3;
@@ -714,72 +718,119 @@ main {
   padding: 4px 10px;
 }
 
-/* The growth and collection views share the diary's cream and lamp-light palette. */
-.growth {
+/* Today: the room, next milestone and care are one compact stack. */
+.today > .room {
+  margin-top: 8px;
+}
+.room-heading {
+  margin-bottom: 6px;
+}
+.room-heading h2 {
+  font-size: 20px;
+}
+.room-meta {
+  color: #6b5c4b;
+  font-size: 11px;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+.room-meta span {
+  color: #44634d;
+}
+.room-dex {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  color: #395a48;
+  font-size: 12px;
+  font-weight: 700;
+  background: #eeebdd;
+  border-radius: 9px;
+}
+.today .caption {
+  padding: 7px 10px;
+}
+.today > .growth {
+  margin-top: 8px;
+  padding: 7px 11px 0;
   background: #fffcf2;
   border-color: #d9caab;
-  padding: 13px 14px 10px;
 }
-.growth-eyebrow {
-  color: #73553a;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.015em;
-  margin: 0 0 3px;
+.growth-heading {
+  min-height: 30px;
+  align-items: center;
 }
-.growth .dex-entry,
-.growth .guide-link {
-  color: #3e624d;
-  padding: 0 9px;
-  border-radius: 8px;
-}
-.growth .dex-entry {
-  background: #edecde;
-}
-.growth-reading {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 3px 8px;
-  margin: 8px 0 3px;
+.growth-heading h2 {
+  font-size: 15px;
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .growth .growth-xp {
   margin: 0;
-  font-size: clamp(21px, 7vw, 26px);
+  font-size: clamp(16px, 5vw, 22px);
+  white-space: nowrap;
   letter-spacing: -0.055em;
 }
-.growth-remaining {
-  color: #634932;
-  font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 20px;
-  background: #f7edd4;
-}
-.growth-estimate {
-  color: #4e5548;
-  font-size: 13px;
-  line-height: 1.5;
-  margin: 0 0 7px;
-  word-break: keep-all;
-}
-.growth-estimate span {
-  display: block;
-  font-size: 11px;
-  color: #675e4f;
+.growth progress {
+  height: 7px;
+  margin: 2px 0 0;
 }
 .growth footer {
+  min-height: 44px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px 6px;
 }
-.growth footer .primary {
-  background: #426b57;
-  color: #fffaf0;
-  justify-content: center;
-  flex: 1 0 100%;
-  margin-top: 3px;
+.growth .guide-link {
+  margin-left: auto;
+  padding: 0 2px;
+  color: #3e624d;
+  white-space: nowrap;
+}
+.growth .growth-choose {
+  padding: 0;
+  color: #2d5b46;
+  text-align: left;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.growth-estimate,
+.growth-eyebrow {
+  color: #655944;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.growth-eyebrow {
+  margin: 0 0 3px;
+}
+.today > .care-panel {
+  margin-top: 10px;
+}
+.care-panel .care {
+  margin-top: 5px;
+}
+.care-panel .care button {
+  padding: 6px 2px;
+  min-height: 52px;
+}
+.today .today-journal {
+  padding: 10px 12px 12px;
+  border: 1px solid #e4d7bc;
+  border-radius: 12px;
+  background: #fffdf5;
+}
+.today-journal .dateline {
+  margin: 0 0 3px;
+}
+.today-journal h1 {
+  margin-bottom: 7px;
+  font-size: 25px;
 }
 .archive-switch {
   display: grid;

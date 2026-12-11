@@ -8,6 +8,7 @@ export const limit = 100;
 export const ENTRY_XP = 10;
 export const CARE_XP = 2;
 export const DAILY_MAX_XP = ENTRY_XP + CARE_XP * Object.keys(actions).length;
+export const STATE_VERSION = 5;
 const allowedRoutes = new Set(PET_ROUTES.map(({ id }) => id));
 
 export function dateKey(d) {
@@ -43,7 +44,7 @@ export function monthDays(key) {
 
 export function fresh(date = today()) {
   return {
-    v: 4,
+    v: STATE_VERSION,
     name: '몽글이',
     xp: 0,
     start: date,
@@ -156,14 +157,29 @@ export function goal(s) {
     label: next.id === 'route' ? '갈래 고르기' : forms[next.id].name,
     targetXp: next.xp,
     percent: Math.min(100, (100 * s.xp) / next.xp),
-    days: Math.max(0, Math.ceil((next.xp - s.xp) / 14)),
+    days: Math.max(0, Math.ceil((next.xp - s.xp) / DAILY_MAX_XP)),
   };
 }
 
+function reconcileGrowth(s) {
+  const stages = ['egg', 'blob', ...(s.route ? PET_STAGE_XP.map((_, i) => s.route + (i + 1)) : [])];
+  const previousLatest = stages.findLast((id) => s.unlocked.includes(id));
+  for (const id of stages) {
+    if (s.xp >= forms[id].xp && !s.unlocked.includes(id)) s.unlocked.push(id);
+  }
+  // Follow the latest form only when that was the old selection. Earlier or legacy
+  // alternate forms can still be displayed while newly eligible forms enter the dex.
+  if (s.form === previousLatest) s.form = stages.findLast((id) => s.unlocked.includes(id));
+}
+
 export function restore(raw) {
-  if (raw === null || raw === undefined) return fresh();
+  return restoreSnapshot(raw).state;
+}
+
+export function restoreSnapshot(raw) {
+  if (raw === null || raw === undefined) return { state: fresh(), upgraded: false };
   const d = JSON.parse(raw);
-  if (![1, 2, 3, 4].includes(d?.v) || !validDate(d.doneDate) || !Number.isFinite(d.xp) || d.xp < 0)
+  if (!Number.isInteger(d?.v) || d.v < 1 || d.v > STATE_VERSION || !validDate(d.doneDate) || !Number.isFinite(d.xp) || d.xp < 0)
     throw Error('Invalid saved progress');
   const s = fresh(d.doneDate);
   Object.assign(s, {
@@ -203,5 +219,7 @@ export function restore(raw) {
     }
   }
   restoreEconomy(s, d, validDate);
-  return s;
+  const upgraded = d.v < STATE_VERSION;
+  if (upgraded) reconcileGrowth(s);
+  return { state: s, upgraded };
 }

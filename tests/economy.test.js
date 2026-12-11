@@ -18,7 +18,7 @@ test('first nonempty diary earns three once, each care earns one, XP stays on it
     assert.equal(care(s, action, today), true);
     assert.equal(care(s, action, today), false);
   }
-  assert.deepEqual([s.coins, s.xp, s.form, s.days[today].care.length], [7, 18, 'egg', 4]);
+  assert.deepEqual([s.coins, s.xp, s.form, s.days[today].care.length], [7, 18, 'blob', 4]);
   assert.equal(restore(JSON.stringify(s)).coinDays[today].entry, true);
 });
 
@@ -89,7 +89,7 @@ test('room slots replace, toggle off and reload without losing either owned item
   assert.deepEqual(restored.placed, {});
 });
 
-test('v2 diary migrates to v4, including route, forms, streak, care and memo', () => {
+test('v2 diary migrates to v5, including route, forms, streak, care and memo', () => {
   const s = fresh(today);
   const prev = shiftDay(today, -1);
   s.v = 2;
@@ -103,8 +103,12 @@ test('v2 diary migrates to v4, including route, forms, streak, care and memo', (
   });
   for (const key of ['coins', 'items', 'placed', 'coinDate', 'coinDays', 'adDate', 'adCount']) delete s[key];
   const r = restore(JSON.stringify(s));
-  for (const key of Object.keys(s).filter(key => key !== 'v')) assert.deepEqual(r[key], s[key], key);
-  assert.deepEqual([r.v, r.coins, r.items, r.placed], [4, 0, [], {}]);
+  for (const key of Object.keys(s).filter(key => !['v', 'form', 'unlocked'].includes(key))) {
+    assert.deepEqual(r[key], s[key], key);
+  }
+  assert.equal(r.form, 'cat3');
+  assert.deepEqual(r.unlocked, [...s.unlocked, 'cat3']);
+  assert.deepEqual([r.v, r.coins, r.items, r.placed], [5, 0, [], {}]);
   assert.equal(saveEntry(r, today, 'soso', '오늘 조금 수정'), true);
   assert.equal(care(r, 'pet', today), false);
   assert.deepEqual([r.coins, r.xp], [0, 350]);

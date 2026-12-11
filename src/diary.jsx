@@ -17,6 +17,7 @@ import { createStore } from './storage.js';
 import { Glyph, Scene } from './art.jsx';
 import { Archive } from './archive.jsx';
 import { ROUTES } from './growth.js';
+import { PET_STAGE_XP } from './pixel.js';
 import { DexGroups, GrowthCard, GrowthGuide } from './growth-ui.jsx';
 import { AdShelf, CoinIcon, Shop } from './shop.jsx';
 import { AD_COINS, AD_LIMIT, COIN_NAME, adsUsed, buyItem, toggleItem } from './economy.js';
@@ -94,7 +95,7 @@ function RouteSheet({ close, confirm }) {
           if (selected) confirm(selected);
         }}
       >
-        <p>다섯 친구 중 하나를 골라요. 첫 모습은 180 XP에 열려요.</p>
+        <p>다섯 친구 중 하나를 골라요. 첫 모습은 {PET_STAGE_XP[0]} XP에 열려요.</p>
         <fieldset className="route-options" aria-label="함께할 친구">
           {ROUTES.map(({ id, name, intro }) => (
             <label className="route-option" key={id}>
@@ -248,37 +249,15 @@ export function Diary() {
         />
       )}
       <div className="today" hidden={tab !== 'today'}>
-        <div className="dateline">
-          <time>
-            {new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(
-              new Date(date + 'T12:00:00'),
-            )}
-          </time>
-          <span>연속 기록 {stats.streak}일</span>
-        </div>
-        <Entry
-          key={date}
-          row={row}
-          disabled={date < s.doneDate}
-          onSave={(m, text) => {
-            const feedback = row?.memo
-              ? '오늘의 한 줄을 고쳤어요.'
-              : stats.count === 0
-                ? '첫 기록을 남겼어요. 방에 작은 엽서가 생겼어요.'
-                : stats.count === 2
-                  ? '세 번째 기록이에요. 방에 별병을 놓았어요.'
-                  : '오늘의 한 줄을 기록했어요.';
-            update((st) => saveEntry(st, date, m, text), feedback);
-            react((n) => n + 1);
-          }}
-        />
-        <p role="status" className="status">
-          {status}
-        </p>
         <section className="room">
-          <header>
-            <h2>{s.name}의 방</h2>
-            <small>{forms[s.form].name}</small>
+          <header className="room-heading">
+            <div>
+              <h2>{s.name}의 방</h2>
+              <p className="room-meta"><span>{forms[s.form].name}</span> · 연속 기록 {stats.streak}일</p>
+            </div>
+            <button className="room-dex" onClick={() => open('dex')}>
+              <Glyph id="book" size={16} /> 도감
+            </button>
           </header>
           <button
             className="scene"
@@ -295,22 +274,11 @@ export function Diary() {
             <b>{s.name}</b>
             <span>{lines[row?.mood] || '오늘은 어떤 하루였어?'}</span>
           </div>
-          {row?.memo && <blockquote>{row.memo}</blockquote>}
         </section>
-        <GrowthCard s={s} date={date} onGuide={showGrowthGuide} onDex={() => open('dex')} onRoute={() => open('route')} />
-        <TodayAds
-            s={s}
-            date={date}
-            active={tab === 'today'}
-            onReward={() => update(
-              (st, stamp) => rewardAd(st, stamp),
-              COIN_NAME + ' ' + AD_COINS + '개를 받았어요.',
-              true,
-            )}
-          />
-        <section>
+        <GrowthCard s={s} date={date} onGuide={showGrowthGuide} onRoute={() => open('route')} />
+        <section className="care-panel" aria-labelledby="care-title">
           <header>
-            <h2>펫 돌보기</h2>
+            <h2 id="care-title">펫 돌보기</h2>
             <small>오늘 {row?.care.length || 0} / 4</small>
           </header>
           <div className="care">
@@ -330,6 +298,43 @@ export function Diary() {
             ))}
           </div>
         </section>
+        <p role="status" className="status">{status}</p>
+        <section className="today-journal" aria-label="오늘의 기록">
+          <div className="dateline">
+            <time dateTime={date}>
+              {new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(
+                new Date(date + 'T12:00:00'),
+              )}
+            </time>
+            <span>기록하면 +10 XP</span>
+          </div>
+          <Entry
+            key={date}
+            row={row}
+            disabled={date < s.doneDate}
+            onSave={(m, text) => {
+              const feedback = row?.memo
+                ? '오늘의 한 줄을 고쳤어요.'
+                : stats.count === 0
+                  ? '첫 기록을 남겼어요. 방에 작은 엽서가 생겼어요.'
+                  : stats.count === 2
+                    ? '세 번째 기록이에요. 방에 별병을 놓았어요.'
+                    : '오늘의 한 줄을 기록했어요.';
+              update((st) => saveEntry(st, date, m, text), feedback);
+              react((n) => n + 1);
+            }}
+          />
+        </section>
+        <TodayAds
+            s={s}
+            date={date}
+            active={tab === 'today'}
+            onReward={() => update(
+              (st, stamp) => rewardAd(st, stamp),
+              COIN_NAME + ' ' + AD_COINS + '개를 받았어요.',
+              true,
+            )}
+          />
       </div>
       {modal === 'purchase' && purchase && (
         <Sheet title={purchase.name + ' 구매'} close={() => open('')}>

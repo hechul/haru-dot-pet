@@ -1,36 +1,28 @@
 import React from 'react';
 import { Glyph, Scene } from './art.jsx';
 import { forms, goal } from './state.js';
+import { PET_ROUTE_XP } from './pixel.js';
 import { ROUTES, growthMilestones, growthProgress } from './growth.js';
 
-export function GrowthCard({ s, date, onGuide, onDex, onRoute }) {
+export function GrowthCard({ s, date, onGuide, onRoute }) {
   const next = goal(s);
-  const { remainingXp, estimatedDays, minDays, paceLabel } = growthProgress(s, date);
-  const canChoose = s.xp >= 100 && !s.route;
+  const { remainingXp, estimatedDays, paceLabel } = growthProgress(s, date);
+  const canChoose = s.xp >= PET_ROUTE_XP && !s.route;
   return (
     <section className="growth" aria-label="내 펫 성장">
-      <header>
-        <div>
-          <p className="growth-eyebrow">{next.targetXp === null ? '성장 완료' : '다음 성장 목표'}</p>
-          <h2>{next.label}</h2>
-        </div>
-        <button className="dex-entry" onClick={onDex}>
-          <Glyph id="book" size={16} />
-          도감
-        </button>
-      </header>
-      <div className="growth-reading">
+      <header className="growth-heading">
+        {canChoose
+          ? <h2><button className="growth-choose" onClick={onRoute}>함께할 갈래 고르기 <span aria-hidden="true">›</span></button></h2>
+          : <h2>{next.label}</h2>}
         <p className="growth-xp">{s.xp}{next.targetXp === null ? '' : ' / ' + next.targetXp} XP</p>
-        {remainingXp > 0 && <strong className="growth-remaining">{remainingXp} XP 남음</strong>}
-      </div>
-      {estimatedDays > 0 && (
-        <p className="growth-estimate">
-          앞으로 약 {estimatedDays}일 <span>{paceLabel}{minDays < estimatedDays ? ' · 최대 페이스로 ' + minDays + '일' : ''}</span>
-        </p>
-      )}
+      </header>
       <progress aria-label="성장 진행률" max="100" value={next.percent} />
       <footer>
-        {canChoose && <button className="primary" onClick={onRoute}>함께할 갈래 고르기</button>}
+        {remainingXp > 0 && (
+          <p className="growth-estimate" title={paceLabel}>
+            <span>{remainingXp} XP 남음</span>{estimatedDays > 0 && <span> · 약 {estimatedDays}일</span>}
+          </p>
+        )}
         <button className="guide-link" onClick={onGuide}>성장 가이드 <span aria-hidden="true">›</span></button>
       </footer>
     </section>
@@ -64,7 +56,7 @@ export function GrowthGuide({ s }) {
           ))}
         </tbody>
       </table>
-      <p className="growth-guide-note">예상 시기는 처음부터 꾸준히 기록하고 돌볼 때의 기준이에요.</p>
+      <p className="growth-guide-note">예상 시기는 처음부터 매일 최대 18 XP를 모을 때의 대략적인 기준이에요.</p>
       <article className="growth-explainer" aria-label="XP와 갈래 규칙">
         <h2>XP는 이렇게 모아요</h2>
         <ul>
@@ -73,7 +65,7 @@ export function GrowthGuide({ s }) {
         </ul>
         <p><strong>하루 최대 18 XP.</strong> 한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.</p>
         <h2>갈래는 내가 골라요</h2>
-        <p>100 XP가 되면 고양이·강아지·토끼·여우·아기 용 중 하나를 직접 골라요. 고른 뒤에는 같은 갈래의 4단계까지 누적 XP로 성장해요. 기분이나 돌봄으로 갈래가 바뀌지 않아요.</p>
+        <p>{PET_ROUTE_XP} XP가 되면 고양이·강아지·토끼·여우·아기 용 중 하나를 직접 골라요. 고른 뒤에는 같은 갈래의 4단계까지 누적 XP로 성장해요. 기분이나 돌봄으로 갈래가 바뀌지 않아요.</p>
       </article>
     </section>
   );

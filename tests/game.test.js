@@ -28,14 +28,13 @@ const fullDay = (s, d) => {
 test('first day earns 18 at most including repeated pet taps', () => {
   const s = fresh(date);
   for (let i = 0; i < 20; i++) fullDay(s, date);
-  assert.deepEqual([s.xp, s.form, s.days[date].care.length], [18, 'egg', 4]);
+  assert.deepEqual([s.xp, s.form, s.days[date].care.length], [18, 'blob', 4]);
 });
-test('egg opens on third fully recorded day', () => {
+test('the first diary opens the egg at exactly 10 XP', () => {
   const s = fresh(date);
-  fullDay(s, date);
-  fullDay(s, next);
   assert.equal(s.form, 'egg');
-  note(s, shiftDay(next, 1));
+  note(s, date);
+  assert.equal(s.xp, 10);
   assert.equal(s.form, 'blob');
 });
 test('rejects empty, nontext, overlong and unselected mood before creating entry', () => {
@@ -79,9 +78,9 @@ test('past day is read only after rollover, including after reload', () => {
   assert.equal(r.xp, 28);
   assert.equal(r.days[date].care.length, 4);
 });
-test('route selection at 100 keeps baby until 180', () => {
+test('route selection at 30 keeps baby until 70', () => {
   const s = fresh(date);
-  s.xp = 98;
+  s.xp = 28;
   s.form = 'blob';
   s.unlocked.push('blob');
   assert.equal(chooseRoute(s, 'dog'), false);
@@ -89,7 +88,7 @@ test('route selection at 100 keeps baby until 180', () => {
   assert.ok(chooseRoute(s, 'dog'));
   assert.equal(chooseRoute(s, 'cat'), false);
   assert.equal(s.form, 'blob');
-  s.xp = 177;
+  s.xp = 67;
   care(s, 'walk', date);
   assert.equal(s.form, 'blob');
 });
@@ -99,7 +98,7 @@ for (const route of ['cat', 'dog'])
     s.route = route;
     s.form = 'blob';
     s.unlocked.push('blob');
-    [180, 350, 600, 900].forEach((threshold, i) => {
+    [70, 140, 240, 380].forEach((threshold, i) => {
       s.xp = threshold - 2;
       assert.ok(!s.unlocked.includes(route + (i + 1)));
       care(s, Object.keys(actions)[i], date);
@@ -262,7 +261,7 @@ test('legacy advanced form stays selected when a lower missing stage unlocks', (
     JSON.stringify({
       ...fresh(date),
       v: 1,
-      xp: 178,
+      xp: 68,
       route: 'cat',
       form: 'cat3',
       unlocked: ['egg', 'blob', 'cat3'],
@@ -275,14 +274,14 @@ test('legacy advanced form stays selected when a lower missing stage unlocks', (
 
 test('growth reports the current milestone and no target after the last stage', () => {
   const state = fresh(date);
-  assert.equal(goal(state).targetXp, 40);
-  Object.assign(state, { xp: 108, form: 'blob', unlocked: ['egg', 'blob'] });
-  assert.equal(goal(state).targetXp, 100);
+  assert.equal(goal(state).targetXp, 10);
+  Object.assign(state, { xp: 42, form: 'blob', unlocked: ['egg', 'blob'] });
+  assert.equal(goal(state).targetXp, 30);
   assert.equal(goal(state).percent, 100);
   assert.ok(chooseRoute(state, 'cat'));
-  assert.equal(goal(state).targetXp, 180);
+  assert.equal(goal(state).targetXp, 70);
   assert.equal(goal(state).percent, 60);
   assert.equal(state.form, 'blob');
-  Object.assign(state, { xp: 901, unlocked: ['egg', 'blob', 'cat1', 'cat2', 'cat3', 'cat4'] });
+  Object.assign(state, { xp: 381, unlocked: ['egg', 'blob', 'cat1', 'cat2', 'cat3', 'cat4'] });
   assert.equal(goal(state).targetXp, null);
 });
