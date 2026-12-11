@@ -136,9 +136,10 @@ export function goal(s) {
     ...[1, 2, 3, 4].map((i) => ({ id: (s.route || 'cat') + i, xp: forms[(s.route || 'cat') + i].xp })),
   ];
   const next = options.find((o) => !s.unlocked.includes(o.id));
-  if (!next) return { label: '모든 성장 완료', percent: 100, days: 0 };
+  if (!next) return { label: '모든 성장 완료', percent: 100, days: 0, targetXp: null };
   return {
     label: next.id === 'route' ? '갈래 고르기' : forms[next.id].name,
+    targetXp: next.xp,
     percent: Math.min(100, (100 * s.xp) / next.xp),
     days: Math.max(0, Math.ceil((next.xp - s.xp) / 14)),
   };

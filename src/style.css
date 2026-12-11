@@ -286,9 +286,91 @@ dialog p {
 .dex button:disabled {
   background: #ede9dd;
 }
-.dex button:disabled canvas {
-  filter: grayscale(0.85);
-  opacity: 0.65;
+.locked-portrait {
+  position: relative;
+}
+.locked-portrait canvas {
+  filter: brightness(0) saturate(0);
+  opacity: 0.66;
+}
+.dex-lock {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: #fff9ed;
+  background: #514a3e;
+  border-radius: 50%;
+}
+.growth-xp {
+  color: #365846;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 6px;
+}
+.route-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.route-option {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+}
+.route-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.route-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  border: 2px solid #ded4bd;
+  border-radius: 12px;
+  background: #f8f0df;
+}
+.route-card canvas {
+  width: 74px;
+  max-width: 100%;
+}
+.route-card span {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.route-card small {
+  padding: 4px 8px;
+  border-radius: 10px;
+}
+.route-option input:focus-visible + .route-card {
+  outline: 2px solid #365846;
+  outline-offset: 2px;
+}
+.route-option input:checked + .route-card {
+  border-color: #426b57;
+  background: #e6ebdc;
+}
+.route-option input:checked + .route-card small {
+  color: #fff9ed;
+  background: #426b57;
+}
+.route-confirm {
+  width: 100%;
+  margin-top: 12px;
 }
 .archive {
   margin-top: 18px;

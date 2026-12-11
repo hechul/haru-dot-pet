@@ -3,6 +3,7 @@ import { Pixel } from './pixel.js';
 
 // Each row is a row of square pixels. Digit 2 uses the contrasting highlight.
 const glyphs = {
+  lock: ['0011100', '0100010', '0100010', '1111111', '1110111', '1110111', '1111111'],
   happy: ['00111100', '01111110', '11211211', '11111111', '11011011', '01100110', '00111100'],
   soso: ['00111100', '01111110', '11211211', '11111111', '11122111', '01111110', '00111100'],
   tired: ['00111100', '01111110', '12211221', '11111111', '11102111', '01111110', '00111100'],
@@ -52,7 +53,7 @@ function imageFor(id) {
   }
   return images.get(name);
 }
-export function Scene({ form, mood, stats, reaction, portrait = false }) {
+export function Scene({ form, mood, stats, reaction, portrait = false, decorative = false }) {
   const canvas = useRef(null);
   useEffect(() => {
     const ctx = canvas.current.getContext('2d');
@@ -155,7 +156,8 @@ export function Scene({ form, mood, stats, reaction, portrait = false }) {
       ref={canvas}
       width={portrait ? 64 : 192}
       height={portrait ? 64 : 144}
-      aria-label={Pixel.FORMS[form].name + (portrait ? '' : '의 방')}
+      aria-hidden={decorative || undefined}
+      aria-label={decorative ? undefined : Pixel.FORMS[form].name + (portrait ? '' : '의 방')}
     />
   );
 }

@@ -52,6 +52,51 @@ function Sheet({ title, close, children }) {
     </dialog>
   );
 }
+const routeCards = [
+  { id: 'cat', form: 'cat1', intro: '조용히 곁을 지켜주는 작은 친구' },
+  { id: 'dog', form: 'dog1', intro: '반갑게 뛰어와 꼬리를 흔드는 친구' },
+];
+
+function RouteSheet({ close, confirm }) {
+  const [selected, select] = useState('');
+  return (
+    <Sheet title="함께할 갈래" close={close}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (selected) confirm(selected);
+        }}
+      >
+        <p>180 XP에 이 친구의 첫 모습이 열려요.</p>
+        <fieldset className="route-options" aria-label="함께할 친구">
+          {routeCards.map(({ id, form, intro }) => (
+            <label className="route-option" key={id}>
+              <input
+                type="radio"
+                name="pet-route"
+                value={id}
+                checked={selected === id}
+                aria-labelledby={'route-name-' + id}
+                aria-describedby={'route-intro-' + id}
+                onChange={() => select(id)}
+              />
+              <span className="route-card">
+                <Scene portrait decorative form={form} />
+                <b id={'route-name-' + id}>{forms[form].name}</b>
+                <span id={'route-intro-' + id}>{intro}</span>
+                <small aria-hidden="true">{selected === id ? '✓ 선택함' : '선택하기'}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <button className="primary route-confirm" disabled={!selected}>
+          이 갈래로 키우기
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
 export function Diary() {
   const [s, set] = useState(null);
   const [date, setDate] = useState(today);
@@ -219,7 +264,11 @@ export function Diary() {
               도감
             </button>
           </header>
-          <progress max="100" value={next.percent} />
+          <p className="growth-xp">
+            {s.xp}
+            {next.targetXp === null ? '' : ' / ' + next.targetXp} XP
+          </p>
+          <progress aria-label="성장 진행률" max="100" value={next.percent} />
           <small>{next.days ? '매일 일기와 돌봄 두 번이면 약 ' + next.days + '일' : next.label}</small>
           {s.xp >= 100 && !s.route && (
             <button className="primary" onClick={() => open('route')}>
@@ -264,20 +313,13 @@ export function Diary() {
         </Sheet>
       )}
       {modal === 'route' && (
-        <Sheet title="함께할 갈래" close={() => open('')}>
-          <p>180 XP에 이 친구의 첫 모습이 열려요.</p>
-          {['cat', 'dog'].map((id) => (
-            <button
-              key={id}
-              onClick={() => {
-                open('');
-                update((st) => chooseRoute(st, id), '갈래를 골랐어요.');
-              }}
-            >
-              {id === 'cat' ? '고양이' : '강아지'}
-            </button>
-          ))}
-        </Sheet>
+        <RouteSheet
+          close={() => open('')}
+          confirm={(id) => {
+            open('');
+            update((st) => chooseRoute(st, id), '갈래를 골랐어요.');
+          }}
+        />
       )}
       {modal === 'evolve' && (
         <Sheet title="조금 더 자랐어요" close={() => open('')}>
@@ -292,23 +334,38 @@ export function Diary() {
         <Sheet title="진화 도감" close={() => open('')}>
           <p>모은 모습을 눌러 변신할 수 있어요.</p>
           <div className="dex">
-            {Object.entries(forms).map(([id, f]) => (
-              <button
-                key={id}
-                disabled={!s.unlocked.includes(id)}
-                aria-pressed={s.form === id}
-                onClick={() => {
-                  open('');
-                  update((st) => {
-                    st.form = id;
-                  }, f.name + ' 모습이에요.');
-                }}
-              >
-                <Scene portrait form={id} />
-                <b>{f.name}</b>
-                <small>{s.unlocked.includes(id) ? '수집함' : f.xp + ' XP'}</small>
-              </button>
-            ))}
+            {Object.entries(forms).map(([id, form]) => {
+              if (!s.unlocked.includes(id)) {
+                return (
+                  <button key={id} disabled aria-label="잠긴 펫">
+                    <span className="locked-portrait">
+                      <Scene portrait decorative form={id} />
+                      <span className="dex-lock">
+                        <Glyph id="lock" size={14} />
+                      </span>
+                    </span>
+                    <b>???</b>
+                    <small>잠김</small>
+                  </button>
+                );
+              }
+              return (
+                <button
+                  key={id}
+                  aria-pressed={s.form === id}
+                  onClick={() => {
+                    open('');
+                    update((st) => {
+                      st.form = id;
+                    }, form.name + ' 모습이에요.');
+                  }}
+                >
+                  <Scene portrait decorative form={id} />
+                  <b>{form.name}</b>
+                  <small>수집함</small>
+                </button>
+              );
+            })}
           </div>
         </Sheet>
       )}

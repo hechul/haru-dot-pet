@@ -107,7 +107,7 @@ for (const route of ['cat', 'dog'])
       assert.equal(s.xp, threshold);
     });
     assert.equal(s.unlocked.length, 6);
-    assert.deepEqual(goal(s), { label: '모든 성장 완료', percent: 100, days: 0 });
+    assert.deepEqual(goal(s), { label: '모든 성장 완료', percent: 100, days: 0, targetXp: null });
   });
 test('legacy progress and earlier forms survive without granting or inventing old entries', () => {
   const s = restore(
@@ -271,4 +271,18 @@ test('legacy advanced form stays selected when a lower missing stage unlocks', (
   care(s, 'pet', date);
   assert.ok(s.unlocked.includes('cat1'));
   assert.equal(s.form, 'cat3');
+});
+
+test('growth reports the current milestone and no target after the last stage', () => {
+  const state = fresh(date);
+  assert.equal(goal(state).targetXp, 40);
+  Object.assign(state, { xp: 108, form: 'blob', unlocked: ['egg', 'blob'] });
+  assert.equal(goal(state).targetXp, 100);
+  assert.equal(goal(state).percent, 100);
+  assert.ok(chooseRoute(state, 'cat'));
+  assert.equal(goal(state).targetXp, 180);
+  assert.equal(goal(state).percent, 60);
+  assert.equal(state.form, 'blob');
+  Object.assign(state, { xp: 901, unlocked: ['egg', 'blob', 'cat1', 'cat2', 'cat3', 'cat4'] });
+  assert.equal(goal(state).targetXp, null);
 });
