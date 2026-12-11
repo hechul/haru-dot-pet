@@ -186,6 +186,11 @@ try {
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           'horizontal overflow',
         );
+      const textLineCount = (locator) => locator.evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return new Set(Array.from(text.getClientRects()).filter((rect) => rect.width > 0).map((rect) => rect.top)).size;
+      });
       const settle = () =>
         page.evaluate(
           () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -243,6 +248,9 @@ try {
       assert.ok(await button('오늘 기록 저장').isDisabled());
       await page.getByText('기분을 골라 주세요', { exact:true }).waitFor();
       await page.getByText('15 XP에 알이 부화해요', {exact:true}).waitFor();
+      const hatchEstimate = page.locator('.growth-estimate');
+      assert.equal(await hatchEstimate.textContent(), '15 XP에 알이 부화해요 · 약 2일');
+      assert.equal(await textLineCount(hatchEstimate), 1, 'hatch copy and estimate fit on one line');
       await page.getByText('오늘 0 / 1', {exact:true}).waitFor();
       const ms = await page.locator('.growth-meter-fill').evaluate((el) => getComputedStyle(el).transitionDuration);
       assert.equal(ms, width === 320 ? '0s' : '0.3s');
@@ -279,12 +287,7 @@ try {
       await screenshot('haru-theme-empty-390');
       await screenshot('haru-mongle-ui-01-today-390');
       const preview = button('45 XP에 새 친구 만나기');
-      const previewLines = await preview.evaluate((el) => {
-        const text = document.createRange();
-        text.selectNodeContents(el);
-        return new Set(Array.from(text.getClientRects()).filter((rect) => rect.width > 0).map((rect) => rect.top)).size;
-      });
-      assert.equal(previewLines, 1, 'growth preview link fits on one line');
+      assert.equal(await textLineCount(preview), 1, 'growth preview link fits on one line');
       if (width === 320 || width === 390) await screenshot('haru-mongle-growth-' + width, width);
       if (width === 390 && mocked) {
         const date = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
@@ -517,6 +520,22 @@ try {
         await page.getByText('기기 저장을 확인할 수 없어요.', { exact: false }).waitFor();
         assert.equal(data.get(key), '{unreadable');
         const choosing = { ...fresh(stamp), runXp: 46, totalXp: 46, runStages: ['blob'], form: 'blob', unlocked: ['egg', 'blob'] };
+        data.set(key, JSON.stringify({ ...choosing, runXp: 20, totalXp: 20 }));
+        await page.reload();
+        await ready();
+        const friendPreview = page.locator('.growth-preview-action');
+        assert.equal(await page.locator('.growth-xp').innerText(), '20 / 45 XP');
+        assert.equal(await friendPreview.textContent(), '45 XP에 새 친구 만나기 · 약 2일');
+        assert.equal(await page.locator('.growth-estimate').count(), 0);
+        const friendRow = await friendPreview.evaluate((el) => {
+          const [label, eta] = [...el.children].map((child) => child.getBoundingClientRect());
+          const guide = el.nextElementSibling.getBoundingClientRect();
+          return { sameLine: Math.abs(label.top + label.height / 2 - eta.top - eta.height / 2) < 1, noOverlap: eta.right < guide.left };
+        });
+        assert.deepEqual(friendRow, { sameLine: true, noOverlap: true });
+        assert.equal(await textLineCount(friendPreview.locator('.growth-preview-eta')), 1);
+        await noOverflow();
+        await assertFirstScreen();
         data.set(key, JSON.stringify(choosing));
         await page.reload();
         await ready();

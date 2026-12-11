@@ -42,7 +42,9 @@
   color: var(--muted); font-size: var(--caption); font-weight: 400; line-height: 1.45;
 }
 .growth-footer-early > p, .growth-footer-complete > p { padding-top: 5px; }
-.growth-hatch-copy { font-weight: 500; color: var(--ink); margin-right: 8px; white-space: nowrap; }
+.growth-hatch-copy { font-weight: 500; color: var(--ink); white-space: nowrap; }
+.growth-preview-action { display: inline-flex; align-items: center; white-space: nowrap; }
+.growth-preview-eta { color: var(--muted); font-size: var(--caption); }
 .growth-estimate span { white-space: nowrap; }
 .growth .growth-generation, .growth .growth-total { margin-top: 4px; }
 .growth-shop-followup b, .growth-total strong { color: var(--ink); font-weight: 600; }

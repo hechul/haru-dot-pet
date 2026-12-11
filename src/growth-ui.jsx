@@ -54,6 +54,8 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
   const canChoose = s.runXp >= PET_ROUTE_XP && !s.route;
   const canPreview = s.runXp < PET_ROUTE_XP && !s.route;
   const hatching = !s.runStages.includes('blob');
+  const estimatingFriend = canPreview && !hatching;
+  const eta = estimatedDays > 0 ? ' · 약 ' + estimatedDays + '일' : '';
   const complete = canStartNewRun(s);
   const friends = completedRoutes(s).length;
   const xpText = formatXp(s.runXp) + (next.targetXp === null ? '' : ' / ' + next.targetXp) + ' XP';
@@ -73,17 +75,22 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
       )}
       {(complete || s.generation > 1) && <LifetimeXp s={s} />}
       <footer className={canPreview ? 'growth-footer-early' : complete ? 'growth-footer-complete' : undefined}>
-        {complete ? <ShopFollowup s={s} /> : remainingXp > 0 && (
+        {complete ? <ShopFollowup s={s} /> : remainingXp > 0 && !estimatingFriend && (
           <p className="growth-estimate" title={paceLabel}>
-            {hatching && <strong className="growth-hatch-copy">{PET_BLOB_XP} XP에 알이 부화해요</strong>}
-            <span>{remainingXp} XP 남음</span>{estimatedDays > 0 && <span> · 약 {estimatedDays}일</span>}
+            {hatching
+              ? <strong className="growth-hatch-copy">{PET_BLOB_XP} XP에 알이 부화해요</strong>
+              : <span>{remainingXp} XP 남음</span>}
+            {eta && <span>{eta}</span>}
           </p>
         )}
         <div className="growth-actions">
           {canPreview && (
-            <button className="growth-preview-link" onClick={onPreview}>
-              {PET_ROUTE_XP} XP에 새 친구 만나기
-            </button>
+            <div className="growth-preview-action">
+              <button className="growth-preview-link" onClick={onPreview}>
+                {PET_ROUTE_XP} XP에 새 친구 만나기
+              </button>
+              {estimatingFriend && eta && <span className="growth-preview-eta" title={paceLabel}>{eta}</span>}
+            </div>
           )}
           {complete && <button className="growth-new-run" onClick={onNewRun}>새 알 만나기 <span aria-hidden="true">›</span></button>}
           <button className="guide-link" onClick={onGuide}>성장 가이드 <span aria-hidden="true">›</span></button>
