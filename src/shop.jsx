@@ -83,35 +83,25 @@ export function Shop({ s, onSelect, onToggle, status }) {
 }
 
 export function AdShelf({ s, state, used, show }) {
-  const restricted = state === 'restricted' || state === 'unsupported';
-  const capped = !restricted && (state === 'capped' || used >= AD_LIMIT);
-  const busy = state === 'loading' || state === 'showing';
-  const message = restricted
-    ? '지금은 광고를 볼 수 없어요'
-    : capped
-      ? '매일 자정에 광고 횟수가 다시 채워져요.'
-      : state === 'retry'
-        ? '잠시 후 다시 시도해 주세요'
-        : '광고를 끝까지 보면 ' + COIN_NAME + ' ' + AD_COINS + '개를 받아요.';
+  // Avoid presenting unavailable ads as an error in an otherwise healthy diary.
+  if (!['ready', 'showing', 'capped'].includes(state)) return null;
+  const capped = state === 'capped' || used >= AD_LIMIT;
+  const showing = state === 'showing';
   return (
     <section className="ad-shelf" aria-labelledby="ad-title">
       <header>
         <h2 id="ad-title">{COIN_NAME} 모으기</h2>
         <Balance coins={s.coins} />
       </header>
-      <p className="ad-message" role="status">{message}</p>
-      {!restricted && (
-        <div className="ad-choices">
-          <small>오늘 {used} / {AD_LIMIT}회</small>
-          <button
-            className="primary"
-            disabled={capped || busy}
-            onClick={show}
-          >
-            {capped ? '내일 또 만나요' : busy ? '광고 준비 중…' : '광고 보고 ' + COIN_NAME + ' 받기'}
-          </button>
-        </div>
-      )}
+      <p className="ad-message">{capped
+        ? '매일 자정에 광고 횟수가 다시 채워져요.'
+        : '광고를 끝까지 보면 ' + COIN_NAME + ' ' + AD_COINS + '개를 받아요.'}</p>
+      <div className="ad-choices">
+        <small>오늘 {used} / {AD_LIMIT}회</small>
+        <button className="primary" disabled={capped || showing} onClick={show}>
+          {capped ? '내일 또 만나요' : showing ? '광고 보는 중…' : '광고 보고 ' + COIN_NAME + ' 받기'}
+        </button>
+      </div>
     </section>
   );
 }

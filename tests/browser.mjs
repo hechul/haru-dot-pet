@@ -100,7 +100,8 @@ try {
         await mkdir(process.env.REVIEW_DIR, { recursive: true });
         await page.screenshot({ path: join(process.env.REVIEW_DIR, name + '.png') });
       };
-      const ready = () => button('기뻐요').waitFor();
+      const ready = () => page.locator('.room .scene').waitFor();
+      const summary = page.locator('[data-journal-summary]');
       const noOverflow = async () =>
         assert.ok(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -123,7 +124,7 @@ try {
             bounds: [top(room), bottom(care), top(nav), bottom(nav), innerHeight],
             scrolled: scrollY,
             careButtons: care.querySelectorAll('button').length,
-            adsAfterCare: top(document.querySelector('.ad-shelf')) >= bottom(care),
+            adsAfterCare: !document.querySelector('.ad-shelf') || top(document.querySelector('.ad-shelf')) >= bottom(care),
             heights: [...care.querySelectorAll('button')].map(el => el.getBoundingClientRect().height),
           };
         });
@@ -161,9 +162,13 @@ try {
       await noOverflow();
       assert.equal(await page.title(), '하루몽글');
       assert.ok(await button('오늘 기록 저장').isDisabled());
+      await page.getByText('기분을 골라 주세요', { exact:true }).waitFor();
+      await page.getByText('한 줄을 쓰면 알이 부화해요', {exact:true}).waitFor();
+      const ms = await page.locator('.growth-meter-fill').evaluate((el) => getComputedStyle(el).transitionDuration);
+      assert.equal(ms, width === 320 ? '0s' : '0.3s');
       assert.equal(await page.locator('.growth-xp').innerText(), '0 / 10 XP');
       await assertFirstScreen();
-      await assertBottomTabs('.today .ad-shelf');
+      await assertBottomTabs('.today > :last-child');
       if (width === 390) {
         await page.setViewportSize({ width, height: 720 });
         await assertFirstScreen();
@@ -198,7 +203,22 @@ try {
         await page.reload();
         await ready();
       }
+      await screenshot('haru-polish-growth-390');
+      const preview = button('30 XP에 다섯 친구 중 하나를 골라요');
+      const beforePreview = data.get(key);
+      await preview.click();
+      const previewDialog = page.getByRole('dialog', {name:'다섯 친구 미리보기'});
+      assert.equal(await previewDialog.locator('.route-card').count(), 5);
+      assert.equal(await previewDialog.getByRole('radio').count(), 0);
+      await previewDialog.getByRole('button', {name:'닫기'}).click();
+      assert.equal(data.get(key), beforePreview);
+      await button('꾸미기').click();
+      const emptyDecor = page.getByRole('dialog', {name:'방 꾸미기'});
+      await emptyDecor.getByText('아직 소품이 없어요', {exact:true}).waitFor();
+      await emptyDecor.getByRole('button', {name:'상점 보기'}).waitFor();
+      await emptyDecor.getByRole('button', {name:'닫기'}).click();
       await button('기뻐요').click();
+      await page.getByText('한 줄을 적어 주세요', {exact:true}).waitFor();
       assert.ok(await button('오늘 기록 저장').isDisabled());
       await memo.fill('  ');
       assert.ok(await button('오늘 기록 저장').isDisabled());
@@ -215,27 +235,58 @@ try {
       const firstHatch = page.getByRole('dialog', { name: '조금 더 자랐어요' });
       await firstHatch.getByRole('heading', { name: '아기 몽글이' }).waitFor();
       await firstHatch.getByRole('button', { name: '닫기' }).click();
+      await summary.waitFor();
+      await page.waitForFunction(() => document.activeElement?.matches('[data-journal-summary]'));
+      assert.match(await summary.innerText(), /늦은 산책에서 작은 잎을 보았다/);
+      assert.equal(await summary.locator('[data-journal-reward]').innerText(), '+10 XP · 별조각 +3');
+      assert.equal(await memo.count(), 0);
+      await page.locator('.app-toast.is-visible').waitFor();
+      await summary.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await screenshot('haru-polish-journal-390');
+      await summary.getByRole('button', {name:'수정', exact:true}).click();
+      assert.equal(await memo.inputValue(), chosen);
+      await memo.fill('저장하면 안 되는 초안');
+      await button('취소').click();
+      assert.match(await summary.innerText(), /늦은 산책에서 작은 잎을 보았다/);
       await page.evaluate(() => window.scrollTo(0, 0));
       await assertFirstScreen();
       const meter = page.getByRole('progressbar', { name: '성장 진행률' });
       const beforeCare = Number(await meter.getAttribute('value'));
+      if (width === 390 && mocked && process.env.REVIEW_DIR)
+        await page.locator('.app-toast.is-visible').waitFor({state:'hidden'});
       await button('물 마시기').click();
       assert.equal(await page.locator('.growth-xp').innerText(), '12 / 30 XP');
       assert.ok(Number(await meter.getAttribute('value')) > beforeCare);
+      assert.match(await page.locator('.care-reward').textContent(), /\+2 XP · 별조각 \+1/);
+      assert.ok(await button('물 마시기 완료').isDisabled());
+      await button('물 마시기 완료').dispatchEvent('click');
+      assert.equal(await page.locator('.growth-xp').innerText(), '12 / 30 XP');
       await assertFirstScreen();
-      await screenshot('haru-mongle-room-care-390');
-      // Include reduced motion. A repeat tap must still draw its immediate heart.
-      await page.waitForTimeout(1250);
+      if (width === 390 && mocked && process.env.REVIEW_DIR)
+        await page.locator('.care-reward').evaluate((el) => Promise.all(el.getAnimations().map(anim => anim.finished)));
+      await screenshot('haru-polish-care-390');
+
+      // A new valid tap extends the chip, while replaying a completed action never pays.
+      // Wait for the previous visual before sampling a fresh room reaction.
+      await page.locator('.care-reward').waitFor({state:'hidden'});
       const beforeTap = await scene.evaluate((canvas) => canvas.toDataURL());
       await button('펫 쓰다듬기').click();
       await page.waitForFunction(
-        (before) => document.querySelector('.scene canvas').toDataURL() !== before,
-        beforeTap,
+        (before) => document.querySelector('.scene canvas').toDataURL() !== before, beforeTap,
       );
       await button('펫 쓰다듬기').click();
-      assert.ok(await button('쓰다듬기 ✓').isDisabled());
+      assert.ok(await button('쓰다듬기 완료').isDisabled());
+      assert.equal(await page.locator('.growth-xp').innerText(), '14 / 30 XP');
+      await button('산책').click();
+      await button('쉬기').click();
+      assert.equal(await page.locator('.growth-xp').innerText(), '18 / 30 XP');
+      await page.getByRole('heading', {name:'오늘 돌봄 완료'}).waitFor();
+      assert.ok(await button('물 마시기 완료').locator('.care-check').isVisible());
+      await summary.getByRole('button', {name:'수정', exact:true}).click();
       await memo.fill(chosen + ' 또 만나자.');
       await button('오늘 기록 수정').click();
+      await summary.waitFor();
+      assert.equal(await page.locator('.growth-xp').innerText(), '18 / 30 XP');
       const title = page.getByRole('heading', { name: '기록 모아보기' });
       await button('기록 모아보기').click();
       await title.waitFor();
@@ -254,7 +305,7 @@ try {
       assert.equal(await page.locator('.dex button').count(), 22);
       if (process.env.REQUIRE_DIARY_ART === '1') {
         for (const id of releasedArt.slice(1)) {
-          await page.locator('.dex canvas[data-pet-asset="' + id + '.png"][data-nearest="true"]').waitFor();
+          await page.locator('.dex canvas[data-pet-asset="' + id + '.png"][data-nearest="true"]').waitFor({state:'attached'});
         }
       }
       await page.keyboard.press('Escape');
@@ -268,13 +319,20 @@ try {
       assert.ok(!(await manual.inputValue()).includes(chosen));
       await page.keyboard.press('Escape');
       if (mocked) {
-        assert.equal(state().xp, 14);
+        assert.equal(state().xp, 18);
+        assert.equal(state().coins, 7);
         assert.equal(data.get('harupet.notify.v1'), '0');
         await page.reload();
         await ready();
-        assert.equal(await memo.inputValue(), chosen + ' 또 만나자.');
+        assert.match(await summary.innerText(), /또 만나자\./);
+        assert.equal(await summary.locator('[data-journal-reward]').count(), 0);
         await button('설정').click();
         assert.equal(await page.getByRole('switch').getAttribute('aria-checked'), 'false');
+        const prefs = page.getByRole('dialog', {name:'설정'});
+        const petName = prefs.getByRole('textbox', {name:'펫 이름'});
+        await petName.fill('별몽');
+        await petName.press('Enter');
+        await prefs.getByRole('status').getByText('저장했어요.', {exact:true}).waitFor();
         await page.evaluate(() => (window.allowCopy = true));
         await button('펫 소식 공유').click();
         await page.waitForFunction(() => window.copied?.includes('intoss://haru-dot-pet'));
@@ -299,9 +357,12 @@ try {
         });
         assert.equal(state().form, 'blob');
         await page.keyboard.press('Escape');
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '쉬기 완료');
         await button('도감').click();
         await page.locator('.dex button').first().click();
         assert.equal(state().form, 'egg');
+        await page.locator('.app-toast').getByText('알 모습으로 바꿨어요.').waitFor();
+        assert.equal(await page.getByRole('dialog').count(), 0);
         const legacy = {
           ...fresh(stamp),
           v: 1,
@@ -320,7 +381,7 @@ try {
         await page.reload();
         await ready();
         await page.getByRole('heading', { name: '별콩의 방' }).waitFor();
-        assert.ok(await button('쉬기 ✓').isDisabled());
+        assert.ok(await button('쉬기 완료').isDisabled());
         assert.equal(await memo.inputValue(), '');
         await memo.fill('이전 펫과 새 기록');
         await button('오늘 기록 저장').click();
@@ -379,6 +440,9 @@ try {
         await cat.click();
         await confirm.click();
         await routeSheet.waitFor({ state: 'hidden' });
+        const friend = page.getByRole('dialog', {name:'새 친구를 만났어요'});
+        await friend.getByRole('heading', {name:forms.cat1.name}).waitFor();
+        await friend.getByRole('button', {name:'닫기'}).click();
         assert.equal(await page.locator('.growth-xp').innerText(), '32 / 70 XP');
         assert.deepEqual([state().route, state().xp, state().form], ['cat', 32, 'blob']);
         await page.reload();
@@ -386,12 +450,19 @@ try {
         assert.equal(await page.locator('.growth-xp').innerText(), '32 / 70 XP');
         await button('도감').click();
         const dex = page.getByRole('dialog', { name: '진화 도감' });
-        const locks = dex.getByRole('button', { name: '잠긴 펫', exact: true });
+        const locks = dex.locator('.dex button[aria-label="잠긴 펫"]');
+        assert.equal(await dex.locator('details[data-route-id="cat"]').getAttribute('open'), '');
+        assert.equal(await dex.locator('details[data-route-id="fox"]').getAttribute('open'), null);
+        const foxGroup = dex.locator('details[data-route-id="fox"]');
+        await foxGroup.locator('summary').click();
+        assert.equal(await foxGroup.getAttribute('open'), '');
+        await foxGroup.locator('summary').click();
         assert.equal(await locks.count(), 20);
         assert.equal(await dex.locator('.dex-group').count(), 6);
         for (const lock of await locks.all()) {
           assert.ok(await lock.isDisabled());
-          assert.match(await lock.innerText(), /^\?\?\?\s+(70|140|240|380) XP$/);
+          assert.equal(await lock.locator('b').textContent(), '???');
+          assert.match(await lock.locator('small').textContent(), /^(70|140|240|380) XP$/);
           const silhouette = lock.locator('canvas');
           assert.equal(await silhouette.getAttribute('aria-label'), null);
           assert.equal(await silhouette.getAttribute('aria-hidden'), 'true');
@@ -405,7 +476,7 @@ try {
         assert.equal(await unlocked.locator('canvas').evaluate((el) => getComputedStyle(el).filter), 'none');
         if (process.env.REQUIRE_DIARY_ART === '1') {
           for (const id of releasedArt.slice(1)) {
-            await dex.locator('canvas[data-pet-asset="' + id + '.png"]').waitFor();
+            await dex.locator('canvas[data-pet-asset="' + id + '.png"]').waitFor({state:'attached'});
           }
         }
         if (width === 390) {
@@ -423,11 +494,9 @@ try {
         await page.reload();
         await ready();
         assert.equal(await page.locator('.growth-xp').innerText(), '390 XP');
-        assert.equal(
-          await page.getByRole('progressbar', { name: '성장 진행률' }).getAttribute('value'),
-          '100',
-        );
-        await page.getByRole('heading', { name: '모든 성장 완료' }).waitFor();
+        assert.equal(await page.getByRole('progressbar', { name: '성장 진행률' }).count(), 0);
+        await page.getByRole('heading', { name: '최종 모습과 함께 지내는 중' }).waitFor();
+        assert.match(await page.locator('.growth-shop-followup').innerText(), /20/);
         const newRoute = ['rabbit', 'fox', 'dragon'][[320, 390, 430].indexOf(width)];
         data.set(key, JSON.stringify(choosing));
         await page.reload();
@@ -438,6 +507,8 @@ try {
         assert.ok(await newPet.isChecked());
         await confirm.click();
         await routeSheet.waitFor({ state: 'hidden' });
+        await friend.getByRole('heading', {name:forms[newRoute + '1'].name}).waitFor();
+        await friend.getByRole('button', {name:'닫기'}).click();
         assert.equal(state().route, newRoute);
         assert.equal(state().xp, 32);
         const growth = page.getByRole('region', { name: '내 펫 성장' });
@@ -455,7 +526,6 @@ try {
         await page.getByText('하루 최대 18 XP.', { exact: true }).waitFor();
         await page.getByText('한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.', { exact: false }).waitFor();
         await noOverflow();
-        await screenshot('haru-mongle-fast-guide-390');
         await assertBottomTabs('.growth-explainer');
         await button('기록').click();
         await page.getByRole('heading', { name: '기록 모아보기' }).waitFor();
@@ -488,10 +558,13 @@ try {
         await page.getByRole('heading', {name:'별콩의 방'}).waitFor();
         await page.locator('.room-meta').getByText(forms[newRoute + '2'].name, {exact: true}).waitFor();
         assert.equal(await page.locator('.growth-xp').innerText(), '200 / 240 XP');
-        assert.equal(await memo.inputValue(), '오래된 일기');
+        assert.match(await summary.innerText(), /오래된 일기/);
         await button('도감').click();
         assert.ok(await dex.locator('[data-form="' + newRoute + '2"]').isEnabled());
         assert.ok(await dex.locator('[data-form="' + newRoute + '3"]').isDisabled());
+        assert.equal(await dex.locator('details[open]').count(), 1);
+        assert.match(await dex.locator('.dex-count').innerText(), /4\s*\/\s*22/);
+        await screenshot('haru-polish-dex-390');
         await page.keyboard.press('Escape');
 
 
@@ -579,9 +652,21 @@ try {
           );
         }, samples);
 
+        await button('꾸미기').click();
+        const decor = page.getByRole('dialog', {name:'방 꾸미기'});
+        const plant = decor.getByRole('switch', {name:'단추 화분 배치'});
+        assert.equal(await plant.getAttribute('aria-checked'), 'true');
+        await screenshot('haru-polish-decor-390');
+        await plant.click();
+        assert.equal(await plant.getAttribute('aria-checked'), 'false');
+        assert.ok(!(await placement.getAttribute('data-room-items')).includes('button-pot'));
+        await plant.click();
+        assert.equal(await plant.getAttribute('aria-checked'), 'true');
+        await decor.getByRole('button', {name:'상점 가기'}).click();
+        await page.getByRole('heading', {name:'방 꾸미기 상점'}).waitFor();
         await page.reload();
         await ready();
-        assert.equal(await placement.getAttribute('data-room-items'), sample.map(item => item.id).join(' '));
+        assert.deepEqual((await placement.getAttribute('data-room-items')).split(' ').sort(), sample.map(item => item.id).sort());
         assert.equal(state().coins, remaining);
         assert.equal(state().xp, 200);
         const adButton = button('광고 보고 별조각 받기');
@@ -614,15 +699,17 @@ try {
         await page.evaluate(() => { window.rewardFixture.mode = 'restricted'; });
         await button('상점').click();
         await button('오늘의 일기').click();
-        await page.locator('.ad-shelf').getByText('지금은 광고를 볼 수 없어요').waitFor();
-        assert.equal(await page.locator('.ad-shelf button').count(), 0);
+        await page.locator('.ad-shelf').waitFor({state:'hidden'});
+        assert.equal(await page.locator('.ad-notice').count(), 0);
         await button('물 마시기').click();
         assert.equal(state().coins, remaining + 31);
 
         await page.clock.install();
         await page.goto(url + '/?ad-fixture=no-fill');
         await ready();
-        await page.locator('.ad-shelf').getByText('잠시 후 다시 시도해 주세요').waitFor();
+        await page.waitForFunction(() => window.rewardFixture.calls.length === 1);
+        assert.equal(await page.locator('.ad-shelf').count(), 0);
+        assert.equal(await page.locator('.ad-notice').count(), 0);
         await page.evaluate(() => { window.rewardFixture.mode = 'success'; });
         await page.clock.fastForward(15001);
         await adButton.waitFor();
@@ -631,12 +718,22 @@ try {
           ['load', 'load'],
         );
         assert.equal(state().coins, remaining + 31);
+        await page.evaluate(() => { window.rewardFixture.mode = 'show-failure'; });
+        await adButton.click();
+        const notice = page.locator('.ad-notice');
+        await notice.getByText('지금은 준비되지 않았어요 · 잠시 후 다시 시도해 주세요', {exact:true}).waitFor();
+        assert.equal(state().coins, remaining + 31);
+        await page.evaluate(() => { window.rewardFixture.mode = 'success'; });
+        await page.clock.fastForward(6001);
+        await notice.waitFor({state:'hidden'});
+        await adButton.waitFor();
         await noOverflow();
       }
 
       if (mocked) await testShopAndAds();
       else {
-        await page.locator('.ad-shelf').getByText('지금은 광고를 볼 수 없어요').waitFor();
+        assert.equal(await page.locator('.ad-shelf').count(), 0);
+        assert.equal(await page.locator('.ad-notice').count(), 0);
         await button('상점').click();
         await page.getByRole('heading', { name: '방 꾸미기 상점' }).waitFor();
         assert.equal(await page.locator('.shop-item').count(), 12);
@@ -652,7 +749,7 @@ try {
         'PASS',
         width,
         mocked
-          ? 'mock SDK diary, five routes, XP guide, shop and ad regressions'
+          ? 'mock SDK care, journal, decor, growth and ad regressions'
           : 'production entry, shop and no-bridge fallback',
       );
       await page.context().close();

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   actions,
-  moods,
   forms,
   chooseRoute,
   today,
@@ -10,44 +9,21 @@ import {
   saveEntry,
   care,
   journalStats,
-  limit,
+  ENTRY_XP,
 } from './state.js';
-import { Storage, sharePet, rewardedAds } from './toss';
+import { Storage, sharePet } from './toss';
 import { createStore } from './storage.js';
 import { Glyph, Scene } from './art.jsx';
 import { Archive } from './archive.jsx';
 import { ROUTES } from './growth.js';
-import { PET_STAGE_XP } from './pixel.js';
+import { PET_ROUTE_XP, PET_STAGE_XP } from './pixel.js';
 import { DexGroups, GrowthCard, GrowthGuide } from './growth-ui.jsx';
-import { AdShelf, CoinIcon, Shop } from './shop.jsx';
-import { AD_COINS, AD_LIMIT, COIN_NAME, adsUsed, buyItem, toggleItem } from './economy.js';
-import { createRewardAdController } from './reward-ad.js';
-import { resolveAdGroupId } from './ads-config.js';
-
-const adGroupId = resolveAdGroupId(import.meta.env.VITE_ADMOB_REWARDED_ID);
-
-function TodayAds({ s, date, active, onReward }) {
-  const [status, transition] = useState('loading');
-  const reward = useRef(onReward);
-  reward.current = onReward;
-  const [controller] = useState(() => createRewardAdController({
-    sdk: rewardedAds,
-    adGroupId,
-    onState: transition,
-    onReward: () => reward.current(),
-  }));
-  const used = adsUsed(s, date);
-  const capped = used >= AD_LIMIT;
-
-  useEffect(() => { controller.setCapped(capped); }, [controller, capped]);
-  useEffect(() => {
-    if (!active || !adGroupId) return;
-    controller.mount();
-    return () => controller.unmount();
-  }, [controller, active]);
-  if (!adGroupId) return null; // No live placement configured: no shelf, no fake ad.
-  return <AdShelf s={s} state={status} used={used} show={controller.show} />;
-}
+import { CoinIcon, Shop } from './shop.jsx';
+import { AD_COINS, COIN_NAME, JOURNAL_COINS, buyItem, toggleItem } from './economy.js';
+import { TodayAds } from './ads-shelf.jsx';
+import { RoomDecor } from './decorate-ui.jsx';
+import { JournalCard } from './journal-ui.jsx';
+import { REWARD_CHIP_MS, describeReward, feedbackFor, feedbackSnapshot, stackRewardChip } from './feedback.js';
 
 const store = createStore(Storage);
 const lines = {
@@ -68,7 +44,7 @@ function Sheet({ title, close, children, className }) {
       ref={ref}
       className={className}
       aria-labelledby="sheet-title"
-      onCancel={close}
+      onCancel={(event) => { event.preventDefault(); close(); }}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}
@@ -85,41 +61,49 @@ function Sheet({ title, close, children, className }) {
     </dialog>
   );
 }
-function RouteSheet({ close, confirm }) {
+function RoutePortrait({ id, name, intro, selected }) {
+  return (
+    <span className="route-card">
+      <Scene portrait decorative form={id + '1'} />
+      <b id={'route-name-' + id}>{forms[id + '1'].name}</b>
+      <span id={'route-intro-' + id}>{intro}</span>
+      <small aria-hidden="true">{selected ? '✓ 선택함' : name}</small>
+    </span>
+  );
+}
+function RouteSheet({ close, confirm, preview = false }) {
   const [selected, select] = useState('');
+  if (preview) {
+    return (
+      <Sheet title="다섯 친구 미리보기" close={close} className="route-sheet">
+        <p>{PET_ROUTE_XP} XP에 직접 골라요. 지금은 어떤 친구가 있는지 둘러볼 수 있어요.</p>
+        <div className="route-options" aria-label="다섯 갈래">
+          {ROUTES.map((route) => <RoutePortrait key={route.id} {...route} />)}
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <Sheet title="함께할 갈래" close={close} className="route-sheet">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (selected) confirm(selected);
-        }}
-      >
+      <form onSubmit={(event) => { event.preventDefault(); if (selected) confirm(selected); }}>
         <p>다섯 친구 중 하나를 골라요. 첫 모습은 {PET_STAGE_XP[0]} XP에 열려요.</p>
         <fieldset className="route-options" aria-label="함께할 친구">
-          {ROUTES.map(({ id, name, intro }) => (
-            <label className="route-option" key={id}>
+          {ROUTES.map((route) => (
+            <label className="route-option" key={route.id}>
               <input
                 type="radio"
                 name="pet-route"
-                value={id}
-                checked={selected === id}
-                aria-labelledby={'route-name-' + id}
-                aria-describedby={'route-intro-' + id}
-                onChange={() => select(id)}
+                value={route.id}
+                checked={selected === route.id}
+                aria-labelledby={'route-name-' + route.id}
+                aria-describedby={'route-intro-' + route.id}
+                onChange={() => select(route.id)}
               />
-              <span className="route-card">
-                <Scene portrait decorative form={id + '1'} />
-                <b id={'route-name-' + id}>{forms[id + '1'].name}</b>
-                <span id={'route-intro-' + id}>{intro}</span>
-                <small aria-hidden="true">{selected === id ? '✓ 선택함' : name}</small>
-              </span>
+              <RoutePortrait {...route} selected={selected === route.id} />
             </label>
           ))}
         </fieldset>
-        <button className="primary route-confirm" disabled={!selected}>
-          이 갈래로 키우기
-        </button>
+        <button className="primary route-confirm" disabled={!selected}>이 갈래로 키우기</button>
       </form>
     </Sheet>
   );
@@ -135,7 +119,19 @@ export function Diary() {
     [shareText, setShareText] = useState('');
   const [reaction, react] = useState(0);
   const [purchase, setPurchase] = useState(null);
+  const [careStatus, setCareStatus] = useState('');
+  const [nameStatus, setNameStatus] = useState('');
+  const [decorStatus, setDecorStatus] = useState('');
+  const [chip, setChip] = useState(null);
+  const [toast, setToast] = useState('');
+  const [milestone, setMilestone] = useState(null);
   const model = useRef(null);
+  const chipValue = useRef(null);
+  const chipTimer = useRef(null);
+  const toastTimer = useRef(null);
+  const presented = useRef(null);
+  const delayedToast = useRef('');
+  const lastWrite = useRef({});
   useEffect(() => {
     let mounted = true;
     store.load().then((saved) => {
@@ -152,6 +148,8 @@ export function Diary() {
       mounted = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', tick);
+      clearTimeout(chipTimer.current);
+      clearTimeout(toastTimer.current);
     };
   }, []);
   useEffect(() => {
@@ -161,30 +159,109 @@ export function Diary() {
       tell('');
     }
   }, [date]);
-  function update(fn, feedback, freshDate = false) {
+  useEffect(() => {
+    clearTimeout(chipTimer.current);
+    chipValue.current = null;
+    setChip(null);
+    setCareStatus('');
+  }, [date, tab]);
+
+  function showToast(message) {
+    clearTimeout(toastTimer.current);
+    setToast(message);
+    toastTimer.current = setTimeout(() => setToast(''), 3200);
+  }
+  function closeMilestone() {
+    const origin = presented.current;
+    presented.current = null;
+    open('');
+    setMilestone(null);
+    requestAnimationFrame(() => {
+      if (origin) {
+        const target = origin.source === 'journal'
+          ? document.querySelector('[data-journal-summary]')
+          : origin.trigger;
+        window.scrollTo(0, origin.scroll);
+        if (target?.isConnected) {
+          target.focus({ preventScroll: true });
+          const box = target.getBoundingClientRect();
+          const navTop = document.querySelector('.bottom-tabs')?.getBoundingClientRect().top ?? innerHeight;
+          if (box.top >= navTop || box.bottom <= 0) target.scrollIntoView({ block: 'nearest' });
+        }
+      }
+      if (delayedToast.current) {
+        showToast(delayedToast.current);
+        delayedToast.current = '';
+      }
+    });
+  }
+  function update(fn, feedback, { freshDate = false, source = '', trigger } = {}) {
     const state = model.current;
     const stamp = today();
     if (stamp !== date && !freshDate) {
       setDate(stamp);
-      tell('날짜가 바뀌었어요. 오늘의 기록을 확인해 주세요.');
-      return;
+      showToast('날짜가 바뀌었어요. 오늘의 기록을 확인해 주세요.');
+      return { applied: false };
     }
     if (freshDate && stamp !== date) setDate(stamp);
-    const old = state.form;
-    if (fn(state, stamp) === false) return;
+    const before = feedbackSnapshot(state);
+    if (fn(state, stamp) === false) return { applied: false };
+    const { delta, milestone: event } = feedbackFor(before, state, source);
     set({ ...state });
-    tell(feedback);
-    void store.save(state).then((saved) => {
-      if (!saved) tell('기기 저장을 확인할 수 없어요. 이번 화면에만 기록을 보관해요.');
-    });
-    if (state.form !== old) {
-      react((n) => n + 1);
-      open('evolve');
+    if (source === 'care' || source === 'journal') react((n) => n + 1);
+    if (source === 'care') {
+      const next = stackRewardChip(chipValue.current, delta, performance.now());
+      if (next && next !== chipValue.current) {
+        chipValue.current = next;
+        setChip(next);
+        clearTimeout(chipTimer.current);
+        chipTimer.current = setTimeout(() => {
+          if (chipValue.current !== next) return;
+          chipValue.current = null;
+          setChip(null);
+        }, REWARD_CHIP_MS);
+      }
+      setCareStatus(describeReward(delta, COIN_NAME));
     }
+    if (event) {
+      presented.current = { source, trigger, scroll: window.scrollY };
+      setMilestone({ ...event, delta });
+      open(event.kind);
+    }
+    const persisted = store.save(state);
+    const key = source || 'other';
+    const serial = (lastWrite.current[key] || 0) + 1;
+    lastWrite.current[key] = serial;
+    if (source === 'name') setNameStatus('저장 중…');
+    else if (!source && feedback) tell(feedback);
+    void persisted.then((saved) => {
+      if (lastWrite.current[key] !== serial) return;
+      const failure = '기기 저장을 확인할 수 없어요. 이번 화면에만 반영됐어요.';
+      if (source === 'journal') {
+        const message = saved ? feedback : failure;
+        if (presented.current?.source === 'journal') delayedToast.current = message;
+        else showToast(message);
+      } else if (source === 'name') {
+        setNameStatus(saved ? '저장했어요.' : failure);
+      } else if (source === 'care') {
+        if (!saved) setCareStatus(failure);
+      } else if (source === 'appearance' || source === 'ad') {
+        showToast(saved ? feedback : failure);
+      } else if (source === 'decor') {
+        setDecorStatus(saved ? '' : failure);
+      } else if (!saved) tell(failure);
+    });
+    return { applied: true, delta, persisted };
+  }
+  function runCare(id, trigger, playful = false) {
+    const result = update((st, stamp) => care(st, id, stamp), '', { source: 'care', trigger });
+    if (playful && !result.applied) react((n) => n + 1);
   }
   if (!s) return <main aria-busy="true">기록을 불러오는 중…</main>;
   const row = s.days[date],
     stats = journalStats(s, date);
+  const careCount = row?.care.length || 0;
+  const careComplete = careCount === Object.keys(actions).length;
   function showGrowthGuide() {
     setArchiveView('growth');
     changeTab('archive');
@@ -200,7 +277,7 @@ export function Diary() {
     if (r.via === 'manual') {
       setShareText(r.text);
       open('share');
-    } else tell(r.via === 'clipboard' ? '공유 문구를 복사했어요.' : '공유 창을 열었어요.');
+    } else setNameStatus(r.via === 'clipboard' ? '공유 문구를 복사했어요.' : '공유 창을 열었어요.');
   }
   return (
     <main>
@@ -209,7 +286,7 @@ export function Diary() {
           <Glyph id="book" />
           하루몽글
         </strong>
-        <button aria-label="설정" onClick={() => open('settings')}>
+        <button aria-label="설정" onClick={() => { setNameStatus(''); open('settings'); }}>
           <Glyph id="settings" />
         </button>
       </header>
@@ -227,6 +304,7 @@ export function Diary() {
           상점
         </button>
       </nav>
+      <div className={'app-toast' + (toast ? ' is-visible' : '')} role="status" aria-live="polite">{toast}</div>
       {tab === 'archive' && (
         <>
           <div className="archive-switch" role="group" aria-label="모아보기 메뉴">
@@ -255,50 +333,49 @@ export function Diary() {
               <h2>{s.name}의 방</h2>
               <p className="room-meta"><span>{forms[s.form].name}</span> · 연속 기록 {stats.streak}일</p>
             </div>
-            <button className="room-dex" onClick={() => open('dex')}>
-              <Glyph id="book" size={16} /> 도감
-            </button>
+            <div className="room-tools">
+              <button className="room-dex" onClick={() => open('dex')}><Glyph id="book" size={16} /> 도감</button>
+              <button className="room-dex" onClick={() => { setDecorStatus(''); open('decorate'); }}><Glyph id="shop" size={16} /> 꾸미기</button>
+            </div>
           </header>
-          <button
-            className="scene"
-            aria-label="펫 쓰다듬기"
-            onClick={() => {
-              react((n) => n + 1);
-              tell('볼을 비비며 반가워해요.');
-              update((st) => care(st, 'pet', date), '오늘의 쓰다듬기를 기록했어요.');
-            }}
-          >
-            <Scene form={s.form} mood={row?.mood} stats={stats} reaction={reaction} placed={s.placed} />
-          </button>
+          <div className="room-scene">
+            <button className="scene" aria-label="펫 쓰다듬기" onClick={(event) => runCare('pet', event.currentTarget, true)}>
+              <Scene form={s.form} mood={row?.mood} stats={stats} reaction={reaction} placed={s.placed} />
+            </button>
+            {chip && <span className="care-reward" aria-hidden="true"><CoinIcon size={15} />{describeReward(chip, COIN_NAME)}</span>}
+          </div>
           <div className="caption">
             <b>{s.name}</b>
             <span>{lines[row?.mood] || '오늘은 어떤 하루였어?'}</span>
           </div>
         </section>
-        <GrowthCard s={s} date={date} onGuide={showGrowthGuide} onRoute={() => open('route')} />
+        <GrowthCard s={s} date={date} onGuide={showGrowthGuide} onRoute={() => open('route')} onPreview={() => open('preview')} onShop={() => changeTab('shop')} />
         <section className="care-panel" aria-labelledby="care-title">
           <header>
-            <h2 id="care-title">펫 돌보기</h2>
-            <small>오늘 {row?.care.length || 0} / 4</small>
+            <h2 id="care-title">{careComplete ? '오늘 돌봄 완료' : '펫 돌보기'}</h2>
+            <small>오늘 {careCount} / 4</small>
           </header>
           <div className="care">
-            {Object.entries(actions).map(([id, label]) => (
-              <button
-                key={id}
-                disabled={row?.care.includes(id) || date < s.doneDate}
-                onClick={() => {
-                  react((n) => n + 1);
-                  update((st) => care(st, id, date), '오늘의 돌봄을 기록했어요.');
-                }}
-              >
-                <Glyph id={id} />
-                {label}
-                {row?.care.includes(id) && ' ✓'}
-              </button>
-            ))}
+            {Object.entries(actions).map(([id, label]) => {
+              const done = row?.care.includes(id) ?? false;
+              const blocked = done || date < s.doneDate;
+              return (
+                <button
+                  key={id}
+                  aria-disabled={blocked}
+                  aria-label={done ? label + ' 완료' : label}
+                  className={done ? 'care-done' : undefined}
+                  onClick={(event) => { if (!blocked) runCare(id, event.currentTarget); }}
+                >
+                  <span className="care-icon"><Glyph id={id} size={20} />{done && <span aria-hidden="true" className="care-check">✓</span>}</span>
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
+          {careComplete && <p className="care-next">{row?.memo ? '한 줄 기록도 남겼어요. 내일 또 만나요.' : '이제 오늘의 한 줄을 남겨 보세요.'}</p>}
+          <p role="status" className="status care-feedback">{careStatus}</p>
         </section>
-        <p role="status" className="status">{status}</p>
         <section className="today-journal" aria-label="오늘의 기록">
           <div className="dateline">
             <time dateTime={date}>
@@ -306,23 +383,17 @@ export function Diary() {
                 new Date(date + 'T12:00:00'),
               )}
             </time>
-            <span>기록하면 +10 XP</span>
+            <span>기록하면 +{ENTRY_XP} XP · {COIN_NAME} +{JOURNAL_COINS}</span>
           </div>
-          <Entry
+          <JournalCard
             key={date}
             row={row}
             disabled={date < s.doneDate}
-            onSave={(m, text) => {
-              const feedback = row?.memo
-                ? '오늘의 한 줄을 고쳤어요.'
-                : stats.count === 0
-                  ? '첫 기록을 남겼어요. 방에 작은 엽서가 생겼어요.'
-                  : stats.count === 2
-                    ? '세 번째 기록이에요. 방에 별병을 놓았어요.'
-                    : '오늘의 한 줄을 기록했어요.';
-              update((st) => saveEntry(st, date, m, text), feedback);
-              react((n) => n + 1);
-            }}
+            onSave={(mood, text, trigger) => update(
+              (st, stamp) => saveEntry(st, stamp, mood, text),
+              row?.memo ? '오늘의 한 줄을 고쳤어요.' : '오늘의 한 줄을 저장했어요.',
+              { source: 'journal', trigger },
+            )}
           />
         </section>
         <TodayAds
@@ -332,7 +403,7 @@ export function Diary() {
             onReward={() => update(
               (st, stamp) => rewardAd(st, stamp),
               COIN_NAME + ' ' + AD_COINS + '개를 받았어요.',
-              true,
+              { source: 'ad', freshDate: true },
             )}
           />
       </div>
@@ -350,6 +421,16 @@ export function Diary() {
           >구매 확정</button>
         </Sheet>
       )}
+      {modal === 'decorate' && (
+        <Sheet title="방 꾸미기" close={() => open('')} className="decorate-sheet">
+          <RoomDecor
+            s={s}
+            onToggle={(item) => update((st) => toggleItem(st, item.id), '', { source: 'decor' })}
+            onShop={() => { open(''); changeTab('shop'); }}
+          />
+          <p className="sheet-save-status" role="status">{decorStatus}</p>
+        </Sheet>
+      )}
       {modal === 'settings' && (
         <Sheet title="설정" close={() => open('')}>
           <label>
@@ -357,12 +438,17 @@ export function Diary() {
             <input
               defaultValue={s.name}
               maxLength={8}
-              onBlur={(e) => {
-                const name = e.target.value.trim();
-                if (name && name !== s.name)
-                  update((st) => {
-                    st.name = name;
-                  }, '이름을 저장했어요.');
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                }
+              }}
+              onBlur={(event) => {
+                const name = event.currentTarget.value.trim();
+                if (!name) { event.currentTarget.value = s.name; return; }
+                event.currentTarget.value = name;
+                if (name !== s.name) update((st) => { st.name = name; }, '', { source: 'name' });
               }}
             />
           </label>
@@ -377,6 +463,7 @@ export function Diary() {
           >
             돌봄 알림 설정 · {s.notify ? '켜짐' : '꺼짐'}
           </button>
+          <p className="sheet-save-status" role="status">{nameStatus}</p>
           <button onClick={share}>펫 소식 공유</button>
         </Sheet>
       )}
@@ -385,22 +472,23 @@ export function Diary() {
           <textarea aria-label="공유 문구" readOnly value={shareText} onFocus={(e) => e.target.select()} />
         </Sheet>
       )}
+      {modal === 'preview' && <RouteSheet preview close={() => open('')} />}
       {modal === 'route' && (
         <RouteSheet
           close={() => open('')}
-          confirm={(id) => {
-            open('');
-            update((st) => chooseRoute(st, id), '갈래를 골랐어요.');
-          }}
+          confirm={(id) => update((st) => chooseRoute(st, id), '', { source: 'route' })}
         />
       )}
-      {modal === 'evolve' && (
-        <Sheet title="조금 더 자랐어요" close={() => open('')}>
-          <div className="portrait evolve">
-            <Scene portrait form={s.form} />
-          </div>
-          <h2>{forms[s.form].name}</h2>
-          <p>{forms[s.form].line}</p>
+      {(modal === 'evolve' || modal === 'friend') && milestone && (
+        <Sheet title={modal === 'friend' ? '새 친구를 만났어요' : '조금 더 자랐어요'} close={closeMilestone}>
+          <div className="portrait evolve"><Scene portrait form={milestone.form} /></div>
+          <h2>{forms[milestone.form].name}</h2>
+          <p>{modal === 'friend' && milestone.form !== s.form
+            ? PET_STAGE_XP[0] + ' XP에 이 모습으로 자라요.'
+            : forms[milestone.form].line}</p>
+          {modal === 'evolve' && describeReward(milestone.delta, COIN_NAME) && (
+            <p className="milestone-reward">{describeReward(milestone.delta, COIN_NAME)}</p>
+          )}
         </Sheet>
       )}
       {modal === 'dex' && (
@@ -413,65 +501,11 @@ export function Diary() {
               update((st) => {
                 if (!st.unlocked.includes(id)) return false;
                 st.form = id;
-              }, forms[id].name + ' 모습이에요.');
+              }, forms[id].name + ' 모습으로 바꿨어요.', { source: 'appearance' });
             }}
           />
         </Sheet>
       )}
     </main>
-  );
-}
-function Entry({ row, disabled, onSave }) {
-  const [mood, pick] = useState(row?.mood || '');
-  const [text, write] = useState(row?.memo || '');
-  const composing = useRef(false);
-  const changed = text.trim() !== row?.memo || mood !== row?.mood;
-  return (
-    <form
-      className="entry"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!composing.current && !disabled && changed && text.trim() && mood) onSave(mood, text);
-      }}
-    >
-      <h1>오늘의 한 줄</h1>
-      <fieldset>
-        <legend>오늘 마음은 어땠나요?</legend>
-        <div className="moods">
-          {Object.entries(moods).map(([id, label]) => (
-            <button type="button" key={id} aria-pressed={mood === id} onClick={() => pick(id)}>
-              <Glyph id={id} size={27} />
-              {label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <label className="memo">
-        <span>기억하고 싶은 순간</span>
-        <textarea
-          aria-label="오늘의 한 줄"
-          rows={2}
-          value={text}
-          maxLength={limit}
-          placeholder="오늘 있었던 작은 일을 적어 보세요."
-          onCompositionStart={() => {
-            composing.current = true;
-          }}
-          onCompositionEnd={() => {
-            composing.current = false;
-          }}
-          onChange={(e) => write(e.target.value)}
-        />
-      </label>
-      <div className="submit">
-        <small>
-          {text.length} / {limit}
-        </small>
-        <button className="primary" disabled={disabled || !changed || !text.trim() || !mood}>
-          {row?.memo ? '오늘 기록 수정' : '오늘 기록 저장'}
-        </button>
-      </div>
-      {disabled && <small>기기 날짜를 확인해 주세요.</small>}
-    </form>
   );
 }

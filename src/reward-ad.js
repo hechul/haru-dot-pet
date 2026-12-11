@@ -19,7 +19,7 @@ function supported(fn) {
   return typeof fn === 'function' && (typeof fn.isSupported !== 'function' || !!fn.isSupported());
 }
 
-export function createRewardAdController({ sdk, adGroupId, onState, onReward, clock = systemClock }) {
+export function createRewardAdController({ sdk, adGroupId, onState, onReward, onShowFailure, clock = systemClock }) {
   let mounted = false, capped = false, restricted = false;
   let status, op = null, retryTimer = null, retryAfter = 0, autoRetry = true;
   let epoch = 0;
@@ -57,6 +57,9 @@ export function createRewardAdController({ sdk, adGroupId, onState, onReward, cl
   function fail(token, error, reloadOnGeneric = false) {
     if (!active(token)) return;
     release();
+    // Loading is opportunistic: only an explicitly opened, unrewarded show
+    // can produce user-facing feedback. Duplicate/stale callbacks exit above.
+    if (token.kind === 'show' && !token.earned && !capped) onShowFailure?.();
     const code = errorCode(error);
     if (code === 1005) restricted = true;
     if (restricted) return publish('restricted');

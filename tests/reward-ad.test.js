@@ -25,7 +25,7 @@ function time() {
 }
 function fixture(overrides = {}) {
   const clock = time(), loads = [], shows = [], statuses = [], removals = [];
-  let rewards = 0;
+  let rewards = 0, failures = 0;
   function method(all, name) {
     const fn = (params) => {
       assert.equal(params.options.adGroupId, 'ait-ad-test-rewarded-id');
@@ -37,9 +37,9 @@ function fixture(overrides = {}) {
   }
   const sdk = { loadFullScreenAd: method(loads, 'load'), showFullScreenAd: method(shows, 'show'), ...overrides };
   const control = createRewardAdController({ sdk, clock, adGroupId: 'ait-ad-test-rewarded-id',
-    onState: value => statuses.push(value), onReward: () => { rewards++; } });
+    onState: value => statuses.push(value), onReward: () => { rewards++; }, onShowFailure: () => { failures++; } });
   return { clock, loads, shows, statuses, removals, control, sdk,
-    get rewards() { return rewards; }, get state() { return statuses.at(-1); } };
+    get rewards() { return rewards; }, get failures() { return failures; }, get state() { return statuses.at(-1); } };
 }
 const event = (request, type, data = undefined) => request.onEvent({type, data});
 function opened(f) {
@@ -171,4 +171,37 @@ test('unmount invalidates native callbacks and pending reloads; silent SDK has a
   f.control.unmount(); event(f.shows[1], 'userEarnedReward');
   assert.equal(f.rewards, 0); assert.equal(f.clock.jobs.size, 0);
   assert.deepEqual(f.removals, ['load', 'show', 'load', 'load', 'show']);
+});
+
+test('passive errors are silent; failed user attempt notifies once, then recovers without auto-showing', async () => {
+  const f = fixture();
+  f.control.mount();
+  f.loads[0].onError({code: 1003});
+  assert.equal(f.failures, 0);
+  f.clock.tick(15_000); event(f.loads[1], 'loaded');
+  assert.equal(f.state, 'ready');
+  f.control.show();
+  const first = f.shows[0];
+  event(first, 'failedToShow'); first.onError({code: 1005});
+  assert.equal(f.failures, 1);
+  assert.equal(f.rewards, 0);
+  await Promise.resolve();
+  event(f.loads[2], 'loaded');
+  assert.equal(f.state, 'ready');
+  assert.equal(f.shows.length, 1, 'recovering only preloads, never opens the ad');
+  f.control.show();
+  event(f.shows[1], 'userEarnedReward');
+  f.shows[1].onError({code: 1003});
+  assert.equal(f.failures, 1, 'an already-rewarded watch is not a failed attempt');
+  assert.equal(f.rewards, 1);
+  f.control.unmount();
+});
+test('passive restricted placement and ordinary dismissal never emit failed-attempt feedback', async () => {
+  const restricted = fixture();
+  restricted.control.mount(); restricted.loads[0].onError({code: 1005});
+  assert.equal(restricted.state, 'restricted'); assert.equal(restricted.failures, 0);
+  restricted.control.unmount();
+  const f = fixture();
+  event(opened(f), 'dismissed'); await Promise.resolve();
+  assert.equal(f.failures, 0); f.control.unmount();
 });

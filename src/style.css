@@ -1037,3 +1037,131 @@ main {
   width: 10px;
   height: 10px;
 }
+
+/* Room actions and their immediate feedback. */
+.room-heading > div:first-child {
+  min-width: 0;
+}
+.room-heading h2 {
+  overflow-wrap: anywhere;
+}
+.room-tools {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+.room-tools .room-dex {
+  min-width: 44px;
+  gap: 3px;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+.room-tools svg {
+  flex: none;
+}
+.room-scene {
+  position: relative;
+}
+.care-reward {
+  position: absolute;
+  z-index: 1;
+  top: 12%;
+  right: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid #dfbc7a;
+  border-radius: 40px;
+  color: #4b3928;
+  background: #ffefd1;
+  box-shadow: 0 2px 8px #4c372a2b;
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: care-rise 240ms ease-out both;
+}
+@keyframes care-rise {
+  from { opacity: 0.82; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.care-panel .care button {
+  gap: 2px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: clamp(10px, 3.4vw, 12px);
+}
+.care-panel .care-done {
+  color: #375e4c;
+  background: #e2eee4;
+  border-color: #b5ccba;
+  cursor: default;
+}
+.care-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+}
+.care-check {
+  position: absolute;
+  top: -2px;
+  right: -5px;
+  width: 13px;
+  height: 13px;
+  display: grid;
+  place-items: center;
+  color: #fffdf5;
+  background: #42745e;
+  border-radius: 50%;
+  font-size: 9px;
+  line-height: 1;
+}
+.care-next {
+  margin: 5px 0 0;
+  color: #655944;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.care-feedback:not(:empty) {
+  margin: 4px 0 0;
+}
+.app-toast {
+  position: fixed;
+  z-index: 5;
+  inset-inline: 0;
+  bottom: calc(var(--tab-clearance) - 4px);
+  margin-inline: auto;
+  width: max-content;
+  max-width: min(calc(100% - 28px), 420px);
+  pointer-events: none;
+  opacity: 0;
+}
+.app-toast.is-visible {
+  opacity: 1;
+  padding: 9px 13px;
+  border-radius: 11px;
+  background: #365644;
+  color: #fffaf0;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 3px 12px #45382540;
+}
+.sheet-save-status {
+  color: #466651;
+}
+.sheet-save-status:empty {
+  margin: 0;
+}
+.milestone-reward {
+  color: #5b402a;
+  background: #f8ecd2;
+  padding: 6px 9px;
+  border-radius: 8px;
+  width: fit-content;
+  font-weight: 700;
+}

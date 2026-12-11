@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Pixel } from './pixel.js';
 import { drawPlacedItems } from './shop-catalog.js';
+import { markReaction, reactionFrame } from './pet-reactions.js';
 
 // Each row is a row of square pixels. Digit 2 uses the contrasting highlight.
 const glyphs = {
@@ -55,8 +56,34 @@ function imageFor(id) {
   }
   return images.get(name);
 }
+function paintStars(ctx, stars) {
+  if (!stars.length) return;
+  ctx.save();
+  for (const { x, y, large, opacity } of stars) {
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = '#b7814a';
+    ctx.fillRect(x - 2, y, 5, 1);
+    ctx.fillRect(x, y - 2, 1, 5);
+    ctx.fillStyle = '#ffe4a2';
+    ctx.fillRect(x - 1, y, 3, 1);
+    ctx.fillRect(x, y - 1, 1, 3);
+    ctx.fillStyle = '#fff0c1';
+    ctx.fillRect(x, y, 1, 1);
+    if (large) {
+      ctx.fillStyle = '#efca83';
+      ctx.fillRect(x + 3, y - 2, 1, 1);
+    }
+  }
+  ctx.restore();
+}
+
 export function Scene({ form, mood, stats, reaction, placed, portrait = false, decorative = false }) {
   const canvas = useRef(null);
+  const reactionClock = useRef({ serial: reaction, since: null });
+  useEffect(() => {
+    if (portrait) return;
+    reactionClock.current = markReaction(reactionClock.current, reaction, performance.now());
+  }, [reaction, portrait]);
   useEffect(() => {
     const ctx = canvas.current.getContext('2d');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -73,18 +100,29 @@ export function Scene({ form, mood, stats, reaction, placed, portrait = false, d
       }
       return fallbackRoom;
     }
-    const since = performance.now();
     let lastPaint = -Infinity;
     let frame;
     function paint(now) {
-      if ((roomImage && !roomImage.complete) || (petImage && !petImage.complete) || now - lastPaint < 100) {
+      const since = reactionClock.current.since;
+      const motion = reactionFrame(portrait || since === null ? Infinity : now - since, reduced.matches);
+      const wasActive = ctx.canvas.dataset.reacting === 'true';
+      const minFrameDelay = motion.active && !reduced.matches ? 32 : 100;
+      if (
+        (roomImage && !roomImage.complete) ||
+        (petImage && !petImage.complete) ||
+        (motion.active === wasActive && now - lastPaint < minFrameDelay)
+      ) {
         frame = requestAnimationFrame(paint);
         return;
       }
       lastPaint = now;
       const t = reduced.matches || portrait ? 0 : now;
-      const active = reaction && now - since < 1000;
-      const bob = t ? Math.floor(t / 750) % 2 : 0;
+      const active = motion.active;
+      if (active !== wasActive) {
+        if (active) ctx.canvas.dataset.reacting = 'true';
+        else delete ctx.canvas.dataset.reacting;
+      }
+      const bob = t && !active ? Math.floor(t / 750) % 2 : 0;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       if (!portrait) {
@@ -116,14 +154,20 @@ export function Scene({ form, mood, stats, reaction, placed, portrait = false, d
         }
         if (placed) drawPlacedItems(ctx, placed);
         ctx.fillStyle = '#704d393d';
-        const shadowWidth = form === 'egg' ? 26 : form === 'blob' ? 32 : 42;
+        const shadowWidth = (form === 'egg' ? 26 : form === 'blob' ? 32 : 42) - motion.lift;
         const shadowLeft = 99 - Math.floor(shadowWidth / 2);
         [7, 3, 0, 0, 3, 7].forEach((inset, row) => {
           ctx.fillRect(shadowLeft + inset + row, 124 + row, shadowWidth - inset * 2, 1);
         });
       }
       const x = portrait ? 0 : 64;
-      const y = portrait ? 0 : 70 - (active && t ? 2 : 0);
+      const y = portrait ? 0 : 70 - motion.lift;
+      if (motion.tilt) {
+        ctx.save();
+        ctx.translate(96, 127 - motion.lift);
+        ctx.rotate(motion.tilt);
+        ctx.translate(-96, -127 + motion.lift);
+      }
       if (petImage?.naturalWidth) ctx.drawImage(petImage, x, y - bob, 64, 64);
       else
         Pixel.petSprite(form, {
@@ -133,10 +177,12 @@ export function Scene({ form, mood, stats, reaction, placed, portrait = false, d
           pat: active,
           bob,
         }).paint(ctx, x, portrait ? 3 : y - 7, 1.6);
+      if (motion.tilt) ctx.restore();
+      if (!portrait) paintStars(ctx, motion.stars);
       if (!portrait && (active || mood)) {
         const face = glyphs[active ? 'pet' : mood];
         const bubbleX = x + 64;
-        const bubbleY = y + 8;
+        const bubbleY = 78;
         ctx.fillStyle = '#fff5d9';
         ctx.fillRect(bubbleX, bubbleY, 14, 12);
         ctx.fillRect(bubbleX + 2, bubbleY + 12, 3, 2);
@@ -153,7 +199,7 @@ export function Scene({ form, mood, stats, reaction, placed, portrait = false, d
     }
     frame = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(frame);
-  }, [form, mood, stats?.postcard, stats?.photo, stats?.jar, reaction, placed, portrait]);
+  }, [form, mood, stats?.postcard, stats?.photo, stats?.jar, placed, portrait]);
   return (
     <canvas
       ref={canvas}

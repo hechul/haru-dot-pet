@@ -1,29 +1,78 @@
 import React from 'react';
 import { Glyph, Scene } from './art.jsx';
 import { forms, goal } from './state.js';
-import { PET_ROUTE_XP } from './pixel.js';
+import { PET_BLOB_XP, PET_ROUTE_XP } from './pixel.js';
 import { ROUTES, growthMilestones, growthProgress } from './growth.js';
+import { COIN_NAME } from './economy.js';
+import { ITEMS } from './shop-catalog.js';
+import './growth-polish.css';
 
-export function GrowthCard({ s, date, onGuide, onRoute }) {
+function GrowthMeter({ percent, xpText }) {
+  return (
+    <>
+      <progress
+        className="growth-meter-value"
+        aria-label="성장 진행률"
+        aria-valuenow={percent}
+        aria-valuetext={xpText}
+        max={100}
+        value={percent}
+      />
+      <div className="growth-meter" aria-hidden="true">
+        <div className="growth-meter-fill" style={{ transform: `scaleX(${percent / 100})` }} />
+      </div>
+    </>
+  );
+}
+
+function ShopFollowup({ s }) {
+  const item = ITEMS.reduce((cheapest, candidate) => (
+    !s.items.includes(candidate.id) && (!cheapest || candidate.price < cheapest.price) ? candidate : cheapest
+  ), null);
+  if (!item) return <p className="growth-shop-followup">모든 소품을 모았어요. 방을 새롭게 꾸며 봐요.</p>;
+  const deficit = Math.max(0, item.price - s.coins);
+  return (
+    <p className="growth-shop-followup">
+      <b>{item.name}</b>{deficit > 0
+        ? <>까지 {COIN_NAME} <b>{deficit}개</b> 남았어요.</>
+        : <> · {COIN_NAME} <b>{item.price}개</b>로 지금 살 수 있어요.</>}
+    </p>
+  );
+}
+
+export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onShop }) {
   const next = goal(s);
   const { remainingXp, estimatedDays, paceLabel } = growthProgress(s, date);
   const canChoose = s.xp >= PET_ROUTE_XP && !s.route;
+  const canPreview = s.xp < PET_ROUTE_XP && !s.route;
+  const hatching = s.xp < PET_BLOB_XP && s.form === 'egg';
+  const complete = next.targetXp === null;
+  const xpText = s.xp + (complete ? '' : ' / ' + next.targetXp) + ' XP';
   return (
     <section className="growth" aria-label="내 펫 성장">
       <header className="growth-heading">
         {canChoose
           ? <h2><button className="growth-choose" onClick={onRoute}>함께할 갈래 고르기 <span aria-hidden="true">›</span></button></h2>
-          : <h2>{next.label}</h2>}
-        <p className="growth-xp">{s.xp}{next.targetXp === null ? '' : ' / ' + next.targetXp} XP</p>
+          : <h2>{complete ? '최종 모습과 함께 지내는 중' : next.label}</h2>}
+        <p className="growth-xp">{xpText}</p>
       </header>
-      <progress aria-label="성장 진행률" max="100" value={next.percent} />
-      <footer>
-        {remainingXp > 0 && (
+      {!complete && <GrowthMeter percent={next.percent} xpText={xpText} />}
+      <footer className={canPreview ? 'growth-footer-early' : complete ? 'growth-footer-complete' : undefined}>
+        {complete ? <ShopFollowup s={s} /> : remainingXp > 0 && (
           <p className="growth-estimate" title={paceLabel}>
+            {hatching && <strong className="growth-hatch-copy">한 줄을 쓰면 알이 부화해요</strong>}
             <span>{remainingXp} XP 남음</span>{estimatedDays > 0 && <span> · 약 {estimatedDays}일</span>}
           </p>
         )}
-        <button className="guide-link" onClick={onGuide}>성장 가이드 <span aria-hidden="true">›</span></button>
+        <div className="growth-actions">
+          {canPreview && (
+            <button className="growth-preview-link" onClick={onPreview}>
+              {PET_ROUTE_XP} XP에 다섯 친구 중 하나를 골라요
+            </button>
+          )}
+          {complete && <button className="growth-shop-link" onClick={onShop}>상점 보기 <span aria-hidden="true">›</span></button>}
+          <button className="guide-link" onClick={onGuide}>성장 가이드 <span aria-hidden="true">›</span></button>
+        </div>
       </footer>
     </section>
   );
@@ -71,42 +120,61 @@ export function GrowthGuide({ s }) {
   );
 }
 
-const dexGroups = [
-  { id: 'start', name: '처음 만난 모습', stages: ['egg', 'blob'] },
-  ...ROUTES.map(({ id, name }) => ({ id, name, stages: [1, 2, 3, 4].map(n => id + n) })),
-];
+const dexRoutes = ROUTES.map(({ id, name }) => ({ id, name, stages: [1, 2, 3, 4].map(n => id + n) }));
+const dexTotal = Object.keys(forms).length;
+
+function DexTiles({ s, stages, onForm }) {
+  return (
+    <div className="dex">
+      {stages.map(id => {
+        const form = forms[id];
+        const owned = s.unlocked.includes(id);
+        const xpId = 'dex-xp-' + id;
+        return (
+          <button
+            key={id}
+            disabled={!owned}
+            aria-pressed={owned ? s.form === id : undefined}
+            aria-label={owned ? form.name + ' 수집함' : '잠긴 펫'}
+            aria-describedby={xpId}
+            data-form={id}
+            onClick={() => onForm(id)}
+          >
+            <span className={owned ? 'dex-portrait' : 'locked-portrait'}>
+              <Scene portrait decorative form={id} />
+              {!owned && <span className="dex-lock"><Glyph id="lock" size={14} /></span>}
+            </span>
+            <b>{owned ? form.name : '???'}</b>
+            <small id={xpId}>{form.xp} XP</small>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function DexGroups({ s, onForm }) {
+  const own = dexRoutes.find(({ id }) => id === s.route);
+  const ordered = own ? [own, ...dexRoutes.filter(({ id }) => id !== own.id)] : dexRoutes;
+  const collected = new Set(s.unlocked.filter((id) => Object.hasOwn(forms, id))).size;
   return (
     <div className="dex-groups">
-      {dexGroups.map(group => (
-        <section className="dex-group" key={group.id} aria-labelledby={'dex-group-' + group.id}>
-          <h3 id={'dex-group-' + group.id}>{group.name}</h3>
-          <div className="dex">
-            {group.stages.map(id => {
-              const form = forms[id];
-              const owned = s.unlocked.includes(id);
-              const xpId = 'dex-xp-' + id;
-              return (
-                <button
-                  key={id}
-                  disabled={!owned}
-                  aria-pressed={owned ? s.form === id : undefined}
-                  aria-label={owned ? form.name + ' 수집함' : '잠긴 펫'}
-                  aria-describedby={xpId}
-                  data-form={id}
-                  onClick={() => onForm(id)}
-                >
-                  <span className={owned ? 'dex-portrait' : 'locked-portrait'}>
-                    <Scene portrait decorative form={id} />
-                    {!owned && <span className="dex-lock"><Glyph id="lock" size={14} /></span>}
-                  </span>
-                  <b>{owned ? form.name : '???'}</b>
-                  <small id={xpId}>{form.xp} XP</small>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+      <div className="dex-collection" role="group" aria-label="수집한 모습">
+        <span aria-hidden="true">수집한 모습</span><b className="dex-count">{collected}/{dexTotal}</b>
+      </div>
+      <section className="dex-group dex-foundation" data-route-id="start" aria-labelledby="dex-group-start">
+        <h3 id="dex-group-start">처음 만난 모습</h3>
+        <DexTiles s={s} stages={['egg', 'blob']} onForm={onForm} />
+      </section>
+      {ordered.map(group => (
+        <details className="dex-group dex-accordion" data-route-id={group.id} key={group.id} open={group.id === s.route}>
+          <summary>
+            <b>{group.name}</b>
+            {group.id === s.route && <small className="dex-my-route">내 갈래</small>}
+            <span className="dex-route-count">{group.stages.filter(id => s.unlocked.includes(id)).length}/4</span>
+          </summary>
+          <DexTiles s={s} stages={group.stages} onForm={onForm} />
+        </details>
       ))}
     </div>
   );
