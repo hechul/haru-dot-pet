@@ -5,15 +5,14 @@ export const SHOP_PALETTE = Object.freeze({
   T: '#6c9784', S: '#a5b997', G: '#d5d8a6', B: '#9ebfb2', P: '#dca58c',
 });
 
-// Top-left origins and envelopes in the unscaled 192×144 room. Floor items sit on
-// their shared baseline even when two sprites occupying a slot have different heights.
-// None of the envelopes touches the animal, reaction bubble, or earned souvenirs.
+// Landmarks in the 192×144 themed room: the frame crown is y=16, the
+// front edge of the sill starts at y=62, and the floor starts at y=103.
 export const SLOTS = Object.freeze({
-  rail:   { x: 50,  y: 16,  w: 34, h: 20, label: '창문' },
-  sill:   { x: 44,  y: 54,  w: 20, h: 16, label: '창턱' },
+  rail:   { x: 79,  y: 16,  w: 34, h: 20, label: '창문' },
+  sill:   { x: 52,  y: 46,  w: 20, h: 16, label: '창턱' },
   wall:   { x: 158, y: 22,  w: 22, h: 18, label: '벽' },
-  nook:   { x: 40,  y: 76,  w: 22, h: 24, label: '벽 아래' },
-  corner: { x: 8,   y: 94,  w: 22, h: 24, label: '마루' },
+  nook:   { x: 40,  y: 93,  w: 22, h: 24, label: '마루 안쪽' },
+  corner: { x: 14,  y: 94,  w: 22, h: 24, label: '마루 왼쪽' },
   mat:    { x: 136, y: 122, w: 30, h: 14, label: '바닥(러그)' },
 });
 
@@ -124,16 +123,43 @@ export const SPRITES = Object.freeze(Object.fromEntries(ITEMS.map(({ id, glyph }
   return [id, { w: Math.max(...glyph.map(r => r.length)), h: glyph.length, runs, paths }];
 })));
 
+const GROUND_SLOTS = new Set(['nook', 'corner', 'mat']);
+const roomPlacements = new Map(ITEMS.map(({ id, slot }) => {
+  const box = SLOTS[slot];
+  const { w, h, runs } = SPRITES[id];
+  // The curtain hangs outside the left glass edge (x=49), touching the trim.
+  // The mobile and garland hang from the top of the centered rail.
+  const x = id === 'teal-curtain' ? 18 : box.x + 2 * Math.floor((box.w - 2 * w) / 4);
+  const y = slot === 'rail' ? box.y : box.y + box.h - 2 * h;
+  let shadow = null;
+  if (GROUND_SLOTS.has(slot)) {
+    const feet = runs.filter((run) => run.y === h - 1);
+    const left = x + 2 * Math.min(...feet.map(({ x }) => x));
+    const right = x + 2 * Math.max(...feet.map(({ x, n }) => x + n));
+    shadow = Object.freeze({ x: left - 1, y: y + 2 * h - 1, w: right - left + 4 });
+  }
+  return [id, Object.freeze({ x, y, shadow })];
+}));
+
+export function roomItemPlacement(id) {
+  return roomPlacements.get(id);
+}
+
 export function drawPlacedItems(ctx, placed) {
   if (!placed) return;
   const previousInk = ctx.fillStyle;
-  for (const [slot, box] of Object.entries(SLOTS)) {
+  for (const slot of Object.keys(SLOTS)) {
     const current = byId.get(placed[slot]);
     if (!current || current.slot !== slot) continue;
-    const { w, h, runs } = SPRITES[current.id];
-    const x = box.x + 2 * Math.floor((box.w - 2 * w) / 4);
-    const y = box.y + box.h - 2 * h;
-    for (const run of runs) {
+    const { x, y, shadow } = roomItemPlacement(current.id);
+    if (shadow) {
+      // Match the pet's walnut shadow family, but keep the 2px contact shadow lighter.
+      ctx.fillStyle = '#704d3928';
+      ctx.fillRect(shadow.x, shadow.y, shadow.w, 1);
+      ctx.fillStyle = '#704d391a';
+      ctx.fillRect(shadow.x + 1, shadow.y + 1, shadow.w - 2, 1);
+    }
+    for (const run of SPRITES[current.id].runs) {
       ctx.fillStyle = SHOP_PALETTE[run.ink];
       ctx.fillRect(x + run.x * 2, y + run.y * 2, run.n * 2, 2);
     }

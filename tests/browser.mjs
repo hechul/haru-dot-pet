@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { forms, fresh, shiftDay } from '../src/state.js';
 import { ROUTES } from '../src/growth.js';
 import { DEFAULT_THEME, ROOM_THEMES } from '../src/room-themes.js';
-import { ITEMS, SHOP_PALETTE, SLOTS, SPRITES } from '../src/shop-catalog.js';
+import { ITEMS, SHOP_PALETTE, SLOTS, SPRITES, roomItemPlacement } from '../src/shop-catalog.js';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
 
@@ -22,6 +22,59 @@ const petArt = [
 if (process.env.REQUIRE_DIARY_ART === '1') {
   const releasedArt = [...ROOM_THEMES.map(({art}) => art), ...petArt];
   assert.deepEqual(artFiles.toSorted(), releasedArt.map((id) => id + '.png').sort());
+}
+
+function spriteSamples(id) {
+  const { x, y } = roomItemPlacement(id);
+  return SPRITES[id].runs.flatMap((run) => {
+    const rgb = SHOP_PALETTE[run.ink].slice(1).match(/.{2}/g).map((hex) => parseInt(hex, 16));
+    return [
+      { x: x + run.x * 2, y: y + run.y * 2, rgb },
+      { x: x + (run.x + run.n) * 2 - 1, y: y + run.y * 2 + 1, rgb },
+    ];
+  });
+}
+
+async function assertRoomPixels(page, points) {
+  await page.waitForFunction((samples) => {
+    const rendered = document.querySelector('.room .scene canvas');
+    const copy = document.createElement('canvas');
+    copy.width = rendered.width;
+    copy.height = rendered.height;
+    const ctx = copy.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(rendered, 0, 0);
+    return samples.every(({ x, y, rgb }) => {
+      const pixel = ctx.getImageData(x, y, 1, 1).data;
+      return rgb.every((channel, i) => pixel[i] === channel);
+    });
+  }, points);
+}
+
+async function saveRoomCatalog(browser, frames, path) {
+  const board = await browser.newPage({ viewport: { width: 1110, height: 900 } });
+  const escape = (value) => value.replace(/[&<>]/g, (ink) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ink]);
+  try {
+    const rows = Object.entries(SLOTS).map(([slot, { label }]) => (
+      '<section><h2>' + escape(label) + '</h2><div class="row">' +
+      frames.filter((frame) => frame.slot === slot).map(({ name, png }) =>
+        '<figure><img src="data:image/png;base64,' + png + '" alt=""><figcaption>' +
+        escape(name) + '</figcaption></figure>',
+      ).join('') + '</div></section>'
+    )).join('');
+    await board.setContent('<!doctype html><html lang="ko"><meta charset="utf-8"><style>' +
+      '*{box-sizing:border-box}body{margin:0;padding:16px;background:#fff9ed;color:#383b33;font:15px system-ui,"Noto Sans CJK KR",sans-serif}' +
+      'h1,h2,p,figure{margin:0}h1{font-size:25px;color:#385b4c}p{color:#655944;margin:4px 0 14px}' +
+      'section{margin-top:12px}h2{font-size:15px;margin-bottom:5px;color:#385b4c}.row{display:grid;grid-template-columns:repeat(3,354px);gap:8px}' +
+      'img{width:354px;height:auto;display:block;border-radius:7px}figcaption{text-align:center;padding:4px 0 2px;font-weight:650}' +
+      '</style><h1>하루몽글 · 소품 배치 확인</h1><p>390px 화면에서 찍은 방 18컷 · 각 방에 소품 하나</p>' + rows);
+    assert.equal(await board.locator('img').count(), 18);
+    assert.deepEqual(await board.locator('img').evaluateAll((imgs) =>
+      [...new Set(imgs.map(({ naturalWidth }) => naturalWidth))]), [354]);
+    await mkdir(dirname(path), { recursive: true });
+    await board.screenshot({ path, fullPage: true });
+  } finally {
+    await board.close();
+  }
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' });
@@ -731,26 +784,7 @@ try {
         const placement = page.locator('.scene canvas');
         assert.deepEqual((await placement.getAttribute('data-room-items')).split(' ').sort(), sample.map(item => item.id).sort());
         await page.waitForFunction(() => document.querySelector('.scene canvas').dataset.roomAsset === 'room.png');
-        const samples = sample.map((item) => {
-          const slot = SLOTS[item.slot];
-          const sprite = SPRITES[item.id];
-          const first = sprite.runs[0];
-          const x = slot.x + 2 * Math.floor((slot.w - 2 * sprite.w) / 4) + 2 * first.x;
-          const y = slot.y + slot.h - 2 * sprite.h + 2 * first.y;
-          const ink = SHOP_PALETTE[first.ink].slice(1).match(/.{2}/g).map(hex => parseInt(hex, 16));
-          return { x, y, ink };
-        });
-        await page.waitForFunction((points) => {
-          const rendered = document.querySelector('.scene canvas');
-          const copy = document.createElement('canvas');
-          copy.width = rendered.width;
-          copy.height = rendered.height;
-          const ctx = copy.getContext('2d', { willReadFrequently: true });
-          ctx.drawImage(rendered, 0, 0);
-          return points.every(({ x, y, ink }) =>
-            ink.every((channel, i) => ctx.getImageData(x, y, 1, 1).data[i] === channel),
-          );
-        }, samples);
+        await assertRoomPixels(page, sample.flatMap(({ id }) => spriteSamples(id)));
 
         await button('꾸미기').click();
         const decor = page.getByRole('dialog', {name:'방 꾸미기'});
@@ -863,7 +897,37 @@ try {
         await noOverflow();
       }
 
-      if (mocked) await testShopAndAds();
+      async function testAllRoomPlacements() {
+        const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
+        const probe = page.locator('.room .scene canvas');
+        const frames = [];
+        for (const slot of Object.keys(SLOTS)) {
+          for (const item of ITEMS.filter((current) => current.slot === slot)) {
+            data.set(key, JSON.stringify({
+              ...fresh(stamp), route: 'cat', form: 'cat2', xp: 140,
+              unlocked: ['egg', 'blob', 'cat1', 'cat2'],
+              items: [item.id], placed: { [slot]: item.id },
+            }));
+            await page.reload();
+            await ready();
+            assert.equal(await probe.getAttribute('data-room-items'), item.id);
+            await assertRoomPixels(page, spriteSamples(item.id));
+            const bounds = await probe.boundingBox();
+            assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, item.id);
+            await noOverflow();
+            if (width === 390 && process.env.POSITION_REVIEW_PNG) {
+              frames.push({ slot, name: item.name, png: (await probe.screenshot()).toString('base64') });
+            }
+          }
+        }
+        if (frames.length) await saveRoomCatalog(browser, frames, process.env.POSITION_REVIEW_PNG);
+        console.log('PASS', width, '18/18 prop positions and clipping');
+      }
+
+      if (mocked) {
+        if (width === 320 || width === 390) await testAllRoomPlacements();
+        await testShopAndAds();
+      }
       else {
         assert.equal(await page.locator('.ad-shelf').count(), 0);
         assert.equal(await page.locator('.ad-notice').count(), 0);
