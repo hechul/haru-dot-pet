@@ -21,9 +21,7 @@ test('after the final form, 480 becomes 494 then 508 and lifetime XP grows by th
     assert.ok(rewardAd(s, date));
     assert.deepEqual([s.runXp, s.totalXp], [480 + 14 * (i + 1), 960 + 14 * (i + 1)]);
     assert.deepEqual(goal(s), { label: '모든 성장 완료', percent: 100, days: 0, targetXp: null });
-    assert.deepEqual(growthProgress(s, date), {
-      remainingXp: 0, estimatedDays: null, minDays: 0, pace: null, paceLabel: '',
-    });
+    assert.deepEqual(growthProgress(s), { remainingXp: 0 });
   }
   const before = structuredClone(s);
   assert.ok(startNewRun(s));

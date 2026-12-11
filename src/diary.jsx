@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   actions,
   forms,
@@ -20,6 +20,7 @@ import { Scene } from './art.jsx';
 import { UiIcon } from './ui-icon.jsx';
 import { Archive } from './archive.jsx';
 import { ROUTES } from './growth.js';
+import { DEFAULT_THEME } from './room-themes.js';
 import { PET_ROUTE_XP, PET_STAGE_XP } from './pixel.js';
 import { DexGroups, GrowthCard, GrowthGuide } from './growth-ui.jsx';
 import { Balance, CoinIcon, Shop } from './shop.jsx';
@@ -116,6 +117,11 @@ function RouteSheet({ close, confirm, completeFriends, preview = false }) {
 
 export function Diary() {
   const [s, set] = useState(null);
+  const theme = s?.theme ?? DEFAULT_THEME;
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [theme]);
   const [date, setDate] = useState(today);
   const [tab, setTab] = useState('today'),
     [modal, open] = useState('');
@@ -264,7 +270,7 @@ export function Diary() {
     const result = update((st, stamp) => care(st, id, stamp), '', { source: 'care', trigger });
     if (playful && !result.applied) react((n) => n + 1);
   }
-  if (!s) return <main aria-busy="true">기록을 불러오는 중…</main>;
+  if (!s) return <main data-theme={theme} aria-busy="true">기록을 불러오는 중…</main>;
   const row = s.days[date],
     stats = journalStats(s, date);
   const selectedCare = row?.care[0] ?? s.coinDays[date]?.care[0];
@@ -293,7 +299,7 @@ export function Diary() {
     } else setNameStatus(r.via === 'clipboard' ? '공유 문구를 복사했어요.' : '공유 창을 열었어요.');
   }
   return (
-    <main>
+    <main data-theme={theme}>
       <header className="mast">
         <strong className="brand">
           <span className="brand-mark"><UiIcon name="pet" size={21} /></span>

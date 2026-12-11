@@ -57,9 +57,7 @@ for (const id of ['rabbit', 'fox', 'dragon']) {
     });
     assert.ok(Object.values(pet.days).every((row) => row.memo === ''));
     assert.deepEqual(pet.unlocked, ['egg', 'blob', ...thresholds.map((_, i) => id + (i + 1))]);
-    assert.deepEqual(growthProgress(pet, shiftDay(adoption, 5)), {
-      remainingXp: 0, estimatedDays: null, minDays: 0, pace: null, paceLabel: '',
-    });
+    assert.deepEqual(growthProgress(pet), { remainingXp: 0 });
     assert.deepEqual(restore(JSON.stringify(pet)), pet);
   });
 }
@@ -73,7 +71,7 @@ test('care alone can hatch on day four and offer route selection on day twelve',
   }
   assert.equal(pet.runXp, 48);
   assert.equal(pet.route, null);
-  assert.equal(growthProgress(pet, shiftDay(adoption, 11)).estimatedDays, null);
+  assert.deepEqual(growthProgress(pet), { remainingXp: 0 });
   assert.ok(chooseRoute(pet, 'rabbit'));
 });
 
@@ -81,7 +79,8 @@ test('the next guide milestone tracks actual unlocked forms and the manual choic
   const pet = beforeChoice();
   let rows = growthMilestones(pet);
   assert.deepEqual(rows.map((row) => row.xp), [0, 15, 45, 100, 190, 320, 480]);
-  assert.deepEqual(rows.map((row) => row.time), ['처음부터', '약 2일 차', '약 4일 차', '약 8일', '약 2주', '약 3~4주', '약 5주']);
+  assert.ok(rows.every((row) => !('time' in row)));
+  assert.doesNotMatch(JSON.stringify(rows), /예상 시기|약\s*\d+\s*(?:~\s*\d+\s*)?[일주]/u);
   assert.deepEqual(rows.filter((row) => row.reached).map(({ id }) => id), ['egg', 'blob']);
   assert.equal(rows.find((row) => row.next).id, 'route');
   assert.equal(rows.find((row) => row.next).label, '새 친구 만나기');
@@ -97,33 +96,26 @@ test('the next guide milestone tracks actual unlocked forms and the manual choic
   assert.equal(growthMilestones(pet).find((row) => row.next).id, 'fox2');
 });
 
-test('the next XP gap uses a labeled estimate for new users and enforces the daily limit', () => {
+test('the growth summary shows the XP gap only and keeps the daily XP cap unchanged', () => {
   assert.equal(DAILY_MAX_XP, 14);
   const pet = beforeChoice();
   assert.ok(chooseRoute(pet, 'dragon'));
   pet.runXp = 67;
-  assert.deepEqual(growthProgress(pet, adoption), {
-    remainingXp: 33, estimatedDays: 3, minDays: 3, pace: 14,
-    paceLabel: '매일 기록 한 번과 돌보기 한 번 기준',
-  });
+  assert.deepEqual(growthProgress(pet), { remainingXp: 33 });
 });
 
-test('recent pace includes skipped days, excludes today and stays within daily cap', () => {
+test('recorded XP, not streaks or skipped days, determines the next gap; no schedule is projected', () => {
   const pet = beforeChoice();
   assert.ok(chooseRoute(pet, 'rabbit'));
   const two = shiftDay(adoption, 1);
   const four = shiftDay(adoption, 3);
   assert.ok(saveEntry(pet, adoption, 'soso', '하루 한 줄'));
   assert.ok(care(pet, 'water', two));
-  // Day three is skipped; today's work changes the remaining XP but not daily pace.
   assert.ok(saveEntry(pet, four, 'happy', '오늘은 아직 진행 중'));
-  const p = growthProgress(pet, four);
-  assert.equal(p.pace, (10 + 4 + 0) / 3);
-  assert.equal(p.paceLabel, '최근 3일 활동 기준');
-  assert.equal(p.remainingXp, 31);
-  assert.equal(p.estimatedDays, 7);
-  assert.equal(p.minDays, 3);
-  assert.notEqual(growthProgress(pet, shiftDay(adoption, 12)).pace, 0);
+  assert.equal(pet.runXp, 69);
+  assert.deepEqual(growthProgress(pet), { remainingXp: 31 });
+  const emptyHistory = { ...pet, days: {}, start: shiftDay(adoption, -14) };
+  assert.deepEqual(growthProgress(emptyHistory), growthProgress(pet));
 });
 
 for (const [version, id] of [[3, 'cat'], [3, 'dog'], ...ROUTES.map(({ id }) => [4, id])]) {

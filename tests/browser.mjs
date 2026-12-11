@@ -191,6 +191,15 @@ try {
         text.selectNodeContents(el);
         return new Set(Array.from(text.getClientRects()).filter((rect) => rect.width > 0).map((rect) => rect.top)).size;
       });
+      async function assertNoForecast(locator) {
+        assert.doesNotMatch(await locator.innerText(), /예상 시기|약\s+\d+\s*(?:일|주)|\d+\s*일 차/);
+      }
+      async function assertFlatSurface(selector) {
+        const shadows = await page.locator(selector).evaluateAll((nodes) =>
+          nodes.map((el) => [el.className, getComputedStyle(el).boxShadow]));
+        assert.ok(shadows.length > 0);
+        for (const [name, shadow] of shadows) assert.equal(shadow, 'none', name + ' is a flat section');
+      }
       const settle = () =>
         page.evaluate(
           () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -249,8 +258,10 @@ try {
       await page.getByText('기분을 골라 주세요', { exact:true }).waitFor();
       await page.getByText('15 XP에 알이 부화해요', {exact:true}).waitFor();
       const hatchEstimate = page.locator('.growth-estimate');
-      assert.equal(await hatchEstimate.textContent(), '15 XP에 알이 부화해요 · 약 2일');
-      assert.equal(await textLineCount(hatchEstimate), 1, 'hatch copy and estimate fit on one line');
+      assert.equal(await hatchEstimate.textContent(), '15 XP에 알이 부화해요');
+      assert.equal(await textLineCount(hatchEstimate), 1, 'hatch copy fits on one line');
+      await assertNoForecast(page.locator('.growth'));
+      await assertFlatSurface('.room, .growth, .care-panel, .today-journal');
       await page.getByText('오늘 0 / 1', {exact:true}).waitFor();
       const ms = await page.locator('.growth-meter-fill').evaluate((el) => getComputedStyle(el).transitionDuration);
       assert.equal(ms, width === 320 ? '0s' : '0.3s');
@@ -525,15 +536,16 @@ try {
         await ready();
         const friendPreview = page.locator('.growth-preview-action');
         assert.equal(await page.locator('.growth-xp').innerText(), '20 / 45 XP');
-        assert.equal(await friendPreview.textContent(), '45 XP에 새 친구 만나기 · 약 2일');
-        assert.equal(await page.locator('.growth-estimate').count(), 0);
+        assert.equal((await friendPreview.textContent()).trim(), '45 XP에 새 친구 만나기');
+        assert.equal(await page.locator('.growth-estimate, .growth-preview-eta').count(), 0);
         const friendRow = await friendPreview.evaluate((el) => {
-          const [label, eta] = [...el.children].map((child) => child.getBoundingClientRect());
+          const label = el.querySelector('button').getBoundingClientRect();
           const guide = el.nextElementSibling.getBoundingClientRect();
-          return { sameLine: Math.abs(label.top + label.height / 2 - eta.top - eta.height / 2) < 1, noOverlap: eta.right < guide.left };
+          return label.right < guide.left;
         });
-        assert.deepEqual(friendRow, { sameLine: true, noOverlap: true });
-        assert.equal(await textLineCount(friendPreview.locator('.growth-preview-eta')), 1);
+        assert.equal(friendRow, true);
+        assert.equal(await textLineCount(friendPreview.locator('button')), 1);
+        await assertNoForecast(page.locator('.growth'));
         await noOverflow();
         await assertFirstScreen();
         data.set(key, JSON.stringify(choosing));
@@ -657,7 +669,7 @@ try {
         assert.equal(state().runXp, 46);
         const growth = page.getByRole('region', { name: '내 펫 성장' });
         await growth.getByText('54 XP 남음', { exact: true }).waitFor();
-        await growth.getByText('약 4일', { exact: false }).waitFor();
+        await assertNoForecast(growth);
         await growth.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await growth.getByRole('button', { name: '성장 가이드' }).click();
         const guide = page.getByRole('heading', { name: '성장 가이드', exact: true });
@@ -672,11 +684,16 @@ try {
         assert.deepEqual(await table.locator('tbody tr td:nth-child(2)').allTextContents(),
           ['0 XP', '15 XP', '45 XP', '100 XP', '190 XP', '320 XP', '480 XP']);
         assert.match(await table.locator('[aria-current="step"]').innerText(), /100 XP/);
-        await page.getByText('하루 최대 14 XP.', { exact: true }).waitFor();
-        await page.getByText('한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.', { exact: false }).waitFor();
+        assert.deepEqual(await table.getByRole('columnheader').allTextContents(), ['단계', '누적 XP']);
+        await assertNoForecast(page.locator('.growth-guide'));
         const guideBody = page.locator('.growth-explainer');
-        const routeRules = guideBody.getByText('고양이·강아지·토끼·여우·용', { exact:false });
-        assert.match(await routeRules.innerText(), /고양이·강아지·토끼·여우·용 중 친구를 골라요/);
+        const guideText = await guideBody.locator('p').allTextContents();
+        assert.equal(guideText.length, 3);
+        assert.match(guideText[0], /기록 \+10 XP.*돌보기.*\+4 XP.*하루 최대 14 XP/);
+        assert.match(guideText[1], /45 XP에 고양이·강아지·토끼·여우·용 중 친구를 골라요/);
+        assert.equal(guideText[2], '마지막 모습까지 키우면 새 알을 만날 수 있어요.');
+        assert.ok(await guideBody.evaluate((el) => el.getBoundingClientRect().bottom < document.querySelector('.bottom-tabs').getBoundingClientRect().top),
+          'all growth guide content fits above the fixed tabs');
         for (const paragraph of await page.locator('.growth-guide p').all()) {
           await assertParagraphWrapping(paragraph);
         }
@@ -1122,6 +1139,143 @@ try {
         await noOverflow();
       }
 
+      async function testFullAppThemes() {
+        const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
+        const paletteFixtures = {
+          sunset: ['#fbf0e4', '#fff7ee', '#3a2a20', '#99502f', '#fff3e7'],
+          cream: ['#faf6ef', '#fffdf7', '#2b2a27', '#536445', '#fcf8f1'],
+          night: ['#121828', '#202739', '#f4f1e8', '#b9adfb', '#1b2235'],
+          forest: ['#eaf2e4', '#f3f8ee', '#1f2e1e', '#3e6445', '#edf6e8'],
+        };
+        const profile = {
+          ...fresh(stamp), name: '몽글이', runXp: 202, totalXp: 202,
+          route: 'fox', runStages: ['blob', 'fox1', 'fox2'], form: 'fox2',
+          unlocked: ['egg', 'blob', 'fox1', 'fox2'],
+          themes: ROOM_THEMES.map(({ id }) => id),
+          items: ['button-pot', 'patch-rug', 'star-garland'],
+          placed: { sill: 'button-pot', mat: 'patch-rug', rail: 'star-garland' },
+          coins: 62,
+        };
+        [
+          ['soso', '창문을 열자 기분 좋은 바람이 들어왔다.'],
+          ['happy', '긴 산책 끝에 조그만 꽃을 발견했다.'],
+          ['tired', '오늘은 한 박자 쉬어 가기로 했다.'],
+        ].forEach(([mood, memo], i) => {
+          profile.days[shiftDay(stamp, -i - 1)] = { mood, memo, rewarded: true, care: [] };
+        });
+        data.set(key, JSON.stringify(profile));
+        await page.reload();
+        await ready();
+
+        const before = await page.evaluate(() => performance.timeOrigin);
+        const navColors = new Set();
+        async function assertTheme(id) {
+          assert.equal(state().theme, id);
+          const style = await page.evaluate(() => {
+            const main = document.querySelector('main');
+            const nav = main.querySelector('.bottom-tabs');
+            const popup = main.querySelector('dialog[open]');
+            const control = main.querySelector('.mast .brand');
+            const style = getComputedStyle(main);
+            const keys = ['--page','--surface','--ink','--accent','--sheet'];
+            const tokens = keys.map(key => style.getPropertyValue(key).trim());
+            function paintedColor(hex) {
+              const sample = document.createElement('span');
+              sample.style.color = hex;
+              main.append(sample);
+              const result = getComputedStyle(sample).color;
+              sample.remove();
+              return result;
+            }
+            const paletteCascades = [nav, control, popup].filter(Boolean)
+              .every(node => keys.every((key, i) => getComputedStyle(node).getPropertyValue(key).trim() === tokens[i]));
+            return {
+              theme: main.dataset.theme,
+              documentTheme: document.documentElement.dataset.theme,
+              tokens, paletteCascades,
+              pagePainted: style.backgroundColor === paintedColor(tokens[0]),
+              inkPainted: getComputedStyle(control).color === paintedColor(tokens[2]),
+              overlayPainted: popup ? getComputedStyle(popup).backgroundColor === paintedColor(tokens[4]) : true,
+              navPaint: getComputedStyle(nav).backgroundColor,
+              timeOrigin: performance.timeOrigin,
+            };
+          });
+          assert.deepEqual(style.tokens, paletteFixtures[id]);
+          assert.equal(style.theme, id);
+          assert.equal(style.documentTheme, id);
+          assert.equal(style.timeOrigin, before, 'theme switches in place without reloading');
+          assert.ok(style.paletteCascades && style.pagePainted && style.inkPainted && style.overlayPainted);
+          navColors.add(style.navPaint);
+          await noOverflow();
+        }
+        async function verifyStage(id, shot) {
+          const roomAsset = ROOM_THEMES.find(theme => theme.id === id).art + '.png';
+          const room = page.locator('.room .scene canvas');
+          assert.equal(await room.getAttribute('data-room-theme'), id);
+          if (process.env.REQUIRE_DIARY_ART === '1') {
+            await page.locator('.room .scene canvas[data-room-asset="' + roomAsset + '"]').waitFor();
+          }
+          const bounds = await room.boundingBox();
+          assert.ok(Math.abs(bounds.x) < 1 && Math.abs(bounds.width - width) < 1, 'room artwork is edge to edge');
+          await assertFlatSurface('.room, .growth, .care-panel, .today-journal');
+          await assertNoForecast(page.locator('.growth'));
+          await assertFirstScreen();
+          if (width < 430) {
+            await page.setViewportSize({width, height:720});
+            await assertFirstScreen();
+            await page.setViewportSize({width, height:844});
+          }
+          await settle();
+          if (shot) await screenshot(shot, width);
+        }
+        await assertTheme('sunset');
+        await verifyStage('sunset', width !== 430 ? 'mongle-theme-01-sunset-' + width : '');
+        await button('꾸미기').click();
+        const decor = page.getByRole('dialog', { name: '방 꾸미기' });
+        await decor.getByRole('button', { name: '방 테마' }).click();
+        await decor.getByRole('button', { name: '별빛 밤하늘', exact: true }).click();
+        await assertTheme('night');
+        await decor.getByRole('button', { name: '창턱', exact: true }).click();
+        await assertFlatSurface('.decor-choice-card');
+        await screenshot('mongle-theme-04-decor-390');
+        await decor.getByRole('button', { name: '닫기' }).click();
+        await verifyStage('night', width === 390 ? 'mongle-theme-02-night-390' : '');
+
+        await button('기록 모아보기').click();
+        await assertTheme('night');
+        await assertFlatSurface('.archive, .calendar-card, .paper, .timeline');
+        await page.locator('.timeline').first().click();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settle();
+        await screenshot('mongle-theme-07-archive-390');
+        await page.locator('.archive-switch').getByRole('button', { name: '성장 가이드' }).click();
+        await assertTheme('night');
+        const guide = page.locator('.growth-guide');
+        await assertFlatSurface('.growth-guide');
+        await assertNoForecast(guide);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settle();
+        await screenshot('mongle-theme-05-guide-390');
+
+        await button('상점').click();
+        await assertTheme('night');
+        await assertFlatSurface('.shop, .shop-group, .shop-item');
+        await screenshot('mongle-theme-06-shop-390');
+        await button('포근 크림 적용하기').click();
+        await assertTheme('cream');
+        await button('오늘의 일기').click();
+        await verifyStage('cream', width === 390 ? 'mongle-theme-03-cream-390' : '');
+        await button('꾸미기').click();
+        await decor.getByRole('button', { name: '방 테마' }).click();
+        await decor.getByRole('button', { name: '초록 숲속', exact: true }).click();
+        await assertTheme('forest');
+        await decor.getByRole('button', { name: '닫기' }).click();
+        await verifyStage('forest');
+        assert.equal(navColors.size, ROOM_THEMES.length, 'the bottom bar visibly reflects each palette');
+        assert.deepEqual(state().placed, profile.placed);
+        assert.equal(state().coins, profile.coins);
+      }
+
       async function testAllRoomPlacements() {
         const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
         const probe = page.locator('.room .scene canvas');
@@ -1156,6 +1310,7 @@ try {
       }
 
       if (mocked) {
+        await testFullAppThemes();
         await testNewRun();
         if (width === 320 || width === 390) await testAllRoomPlacements();
         await testShopAndAds();

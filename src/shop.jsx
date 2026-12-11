@@ -33,31 +33,39 @@ export function ThemeThumbnail({ theme }) {
 function ShopCard({ product, type, owns, applied, coins, onSelect, onApply }) {
   const isTheme = type === 'theme';
   const needed = Math.max(0, product.price - coins);
+  const rowId = 'shop-' + type + '-' + product.id;
+  const status = product.price === 0 ? '기본' : '보유';
   return (
-    <li className={'shop-item' + (isTheme ? ' shop-theme-item' : '')} id={'shop-' + type + '-' + product.id}
+    <li className={'shop-item' + (isTheme ? ' shop-theme-item' : '')} id={rowId}
       data-item={isTheme ? undefined : product.id} data-theme={isTheme ? product.id : undefined} tabIndex={-1}>
       <div className="shop-artwork">
         {isTheme
           ? <ThemeThumbnail theme={product} />
-          : <div className={'shop-icon' + (applied ? ' in-room' : '')}><ItemIcon item={product} /></div>}
+          : <div className="shop-icon"><ItemIcon item={product} /></div>}
       </div>
-      <h3>{product.name}</h3>
-      <p>{product.description}</p>
+      <div className="shop-details">
+        <div className="shop-name">
+          <h3>{product.name}</h3>
+          {owns && <span className={'shop-owned' + (applied ? ' is-applied' : '')}>
+            {status}{!isTheme && applied ? ' · 적용 중' : ''}
+          </span>}
+        </div>
+        <p>{product.description}</p>
+        {!owns && needed > 0 && <small className="shop-short" id={rowId + '-need'}>{COIN_NAME} {needed}개 더 필요해요</small>}
+      </div>
       <div className="shop-controls">
         {owns ? (
-          <>
-            <span className={'shop-owned' + (applied ? ' is-applied' : '')}>{(product.price === 0 ? '기본' : '보유') + (applied ? ' · 적용 중' : '')}</span>
-            <button type="button" aria-label={product.name + (isTheme ? ' 적용하기' : ' 방에 두기')}
-              aria-pressed={applied} disabled={isTheme && applied} onClick={onApply}>
-              {isTheme ? (applied ? '적용 중' : '적용하기') : (applied ? '방에서 빼기' : '방에 두기')}
-            </button>
-          </>
+          <button type="button" aria-label={product.name + (isTheme ? ' 적용하기' : ' 방에 두기')}
+            aria-pressed={applied} disabled={isTheme && applied} onClick={onApply}>
+            {isTheme ? (applied ? '적용 중' : '적용하기') : (applied ? '방에서 빼기' : '방에 두기')}
+          </button>
         ) : (
-          <>
-            <span className="shop-price"><CoinIcon size={15} /> {product.price}개</span>
-            <button type="button" aria-label={product.name + ' 구매'} disabled={needed > 0} onClick={onSelect}>구매</button>
-            {needed > 0 && <small className="shop-short">{COIN_NAME} {needed}개 더 필요해요</small>}
-          </>
+          <button type="button" className="shop-buy" aria-label={product.name + ' 구매'}
+            aria-describedby={rowId + '-price' + (needed > 0 ? ' ' + rowId + '-need' : '')}
+            disabled={needed > 0} onClick={onSelect}>
+            <span className="shop-price" id={rowId + '-price'}><CoinIcon size={14} />{product.price}개</span>
+            <span>구매</span>
+          </button>
         )}
       </div>
     </li>

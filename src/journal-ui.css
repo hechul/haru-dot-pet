@@ -1,13 +1,12 @@
-/* The date, reward and saved entry stay in one place as the editor folds. */
+/* Write directly on the room's page. A rule marks the diary; controls only
+   pick up a surface when that conveys a selection or an editable field. */
 .today .today-journal {
-  margin-block-start: var(--gap);
-  padding: var(--pad);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+  margin-block-start: 0;
+  padding: 20px 0 4px;
+  border-block-start: 1px solid var(--line);
   color: var(--ink);
 }
-.today-journal :is(small, time) {
+.today-journal :is(small,time) {
   font-size: var(--caption);
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
@@ -18,7 +17,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 2px var(--gap);
-  margin: 0 0 var(--gap);
+  margin: 0 0 8px;
   color: var(--muted);
   font-size: var(--caption);
 }
@@ -31,7 +30,7 @@
   font-weight: 700;
   letter-spacing: -.02em;
 }
-.journal-form { display: grid; gap: var(--pad); }
+.journal-form { display: grid; gap: 20px; }
 .journal-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .journal-form legend, .memo > span {
   padding: 0;
@@ -42,38 +41,40 @@
 .journal-form .moods {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: 6px;
+  gap: 4px;
   margin-block-start: 8px;
 }
 .moods button {
   display: flex;
   min-width: 44px;
-  min-height: 66px;
+  min-height: 58px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   padding: 6px 0;
-  border-radius: var(--radius-control);
-  background: var(--surface-soft);
-  color: var(--muted-on-soft);
+  border-radius: 0;
+  border-block-end: 2px solid transparent;
+  color: var(--muted);
+  background: transparent;
   font-size: var(--caption);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 .moods [aria-pressed='true'] {
-  background: var(--accent-soft);
+  border-block-end-color: var(--accent);
   color: var(--accent-ink);
-  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 700;
 }
 .memo { display: grid; gap: 8px; }
 .memo textarea {
   display: block;
   width: 100%;
-  min-height: 90px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  min-height: 80px;
+  padding: 10px 12px;
+  border: 0;
+  border-inline-start: 2px solid var(--line-strong);
+  border-radius: 0;
   background: var(--surface-soft);
   color: var(--ink);
   font-size: max(var(--body), 16px);
@@ -81,6 +82,7 @@
   resize: vertical;
 }
 .memo textarea::placeholder { color: var(--muted-on-soft); opacity: 1; }
+.memo textarea:focus-visible { border-inline-start-color: var(--accent); }
 .journal-form-foot { display: grid; gap: var(--gap); }
 .journal-form-hint {
   display: flex;
@@ -96,17 +98,16 @@
 .journal-form-actions button, .journal-edit {
   min-height: var(--touch);
   min-width: 44px;
-  border-radius: var(--radius-control);
   font-size: var(--body);
   font-weight: 600;
 }
-.journal-form-actions .primary { flex: 1; background: var(--accent); color: var(--surface); }
+.journal-form-actions .primary { flex: 1; background: var(--accent); color: var(--on-accent); }
 .journal-form-actions .primary:disabled { background: var(--surface-soft); color: var(--muted-on-soft); }
 .journal-edit, .journal-cancel {
-  min-width: 58px;
-  padding-inline: var(--gap);
-  background: var(--surface-soft);
-  color: var(--ink);
+  min-width: 48px;
+  padding-inline: 8px;
+  background: transparent;
+  color: var(--accent-ink);
 }
 .journal-summary { display: grid; gap: var(--gap); min-width: 0; }
 .journal-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
@@ -117,18 +118,15 @@
   align-items: center;
   gap: 5px;
   width: fit-content;
-  padding: 4px 9px;
-  border-radius: var(--radius-pill);
   font-size: var(--caption);
   line-height: 1.45;
   font-weight: 600;
 }
-.journal-mood { color: var(--ink); background: var(--surface-soft); }
+.journal-mood { color: var(--ink); }
 .journal-summary-memo {
   margin: 0;
-  padding: var(--gap) var(--pad);
-  border-radius: var(--radius-control);
-  background: var(--surface-soft);
+  padding: 4px 0 4px 12px;
+  border-inline-start: 2px solid var(--accent);
   color: var(--ink);
   font-size: var(--section);
   line-height: 1.6;
@@ -136,5 +134,5 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.journal-reward { color: var(--accent-ink); background: var(--accent-soft); }
+.journal-reward { color: var(--accent-ink); }
 .journal-memory { margin: 0; color: var(--muted); font-size: var(--caption); line-height: 1.5; }

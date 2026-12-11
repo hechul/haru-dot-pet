@@ -4,7 +4,7 @@ import { CARE_XP, DAILY_MAX_XP, ENTRY_XP, canStartNewRun, completedRoutes, curre
 import { Balance } from './shop.jsx';
 import { PET_BLOB_XP, PET_ROUTE_XP } from './pixel.js';
 import { ROUTES, growthMilestones, growthProgress } from './growth.js';
-import { CARE_COINS, COIN_NAME, JOURNAL_COINS } from './economy.js';
+import { COIN_NAME } from './economy.js';
 import { ITEMS } from './shop-catalog.js';
 import './growth-polish.css';
 
@@ -48,14 +48,12 @@ function ShopFollowup({ s }) {
   );
 }
 
-export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
+export function GrowthCard({ s, onGuide, onRoute, onPreview, onNewRun }) {
   const next = goal(s);
-  const { remainingXp, estimatedDays, paceLabel } = growthProgress(s, date);
+  const { remainingXp } = growthProgress(s);
   const canChoose = s.runXp >= PET_ROUTE_XP && !s.route;
   const canPreview = s.runXp < PET_ROUTE_XP && !s.route;
   const hatching = !s.runStages.includes('blob');
-  const estimatingFriend = canPreview && !hatching;
-  const eta = estimatedDays > 0 ? ' · 약 ' + estimatedDays + '일' : '';
   const complete = canStartNewRun(s);
   const friends = completedRoutes(s).length;
   const xpText = formatXp(s.runXp) + (next.targetXp === null ? '' : ' / ' + next.targetXp) + ' XP';
@@ -75,12 +73,11 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
       )}
       {(complete || s.generation > 1) && <LifetimeXp s={s} />}
       <footer className={canPreview ? 'growth-footer-early' : complete ? 'growth-footer-complete' : undefined}>
-        {complete ? <ShopFollowup s={s} /> : remainingXp > 0 && !estimatingFriend && (
-          <p className="growth-estimate" title={paceLabel}>
+        {complete ? <ShopFollowup s={s} /> : remainingXp > 0 && (hatching || !canPreview) && (
+          <p className="growth-estimate">
             {hatching
               ? <strong className="growth-hatch-copy">{PET_BLOB_XP} XP에 알이 부화해요</strong>
               : <span>{remainingXp} XP 남음</span>}
-            {eta && <span>{eta}</span>}
           </p>
         )}
         <div className="growth-actions">
@@ -89,7 +86,6 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
               <button className="growth-preview-link" onClick={onPreview}>
                 {PET_ROUTE_XP} XP에 새 친구 만나기
               </button>
-              {estimatingFriend && eta && <span className="growth-preview-eta" title={paceLabel}>{eta}</span>}
             </div>
           )}
           {complete && <button className="growth-new-run" onClick={onNewRun}>새 알 만나기 <span aria-hidden="true">›</span></button>}
@@ -102,43 +98,28 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
 
 export function GrowthGuide({ s }) {
   const steps = growthMilestones(s);
-  const chosen = ROUTES.find((route) => route.id === s.route);
   return (
     <section className="growth-guide" aria-labelledby="growth-guide-title">
       <header className="growth-guide-hero">
-        <div>
-          <p className="growth-eyebrow">몽글이와 함께하는 시간</p>
-          <h1 id="growth-guide-title">성장 가이드</h1>
-          <p>{chosen ? chosen.name + ' 친구와 함께 지내요.' : '알에서 시작해 함께할 친구를 골라요.'}</p>
-        </div>
-        <span className="guide-seal"><Glyph id="book" size={24} /></span>
+        <h1 id="growth-guide-title">성장 가이드</h1>
+        <Glyph id="book" size={20} />
       </header>
       <table className="growth-table" aria-label="전체 성장 단계">
-        <thead>
-          <tr><th scope="col">단계</th><th scope="col">누적 XP</th><th scope="col">예상 시기</th></tr>
-        </thead>
+        <thead><tr><th scope="col">단계</th><th scope="col">누적 XP</th></tr></thead>
         <tbody>
-          {steps.map(({ id, label, xp, time, reached, next }) => (
-            <tr key={id} aria-current={next ? 'step' : undefined}>
+          {steps.map(({ id, label, xp, reached, next }) => (
+            <tr key={id} aria-current={next ? 'step' : undefined} data-reached={reached || undefined}>
               <th scope="row">{label}{next && <small>다음 목표</small>}</th>
               <td>{xp} XP</td>
-              <td className={reached ? 'milestone-reached' : undefined}>{time}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="growth-guide-note">예상 시기는 처음부터 매일 최대 {DAILY_MAX_XP} XP를 모을 때의 대략적인 기준이에요.</p>
       <article className="growth-explainer" aria-label="XP와 친구 선택">
         <h2>XP는 이렇게 모아요</h2>
-        <ul>
-          <li><span>기분 + 한 줄 기록 · 하루 1회</span><b>+{ENTRY_XP} XP</b></li>
-          <li><span>물·산책·휴식·쓰다듬기 중 하루 하나</span><b>+{CARE_XP} XP</b></li>
-        </ul>
-        <p><strong>하루 최대 {DAILY_MAX_XP} XP.</strong> 광고 보상과 별개로, 기록과 돌보기로 {COIN_NAME}을 하루 {JOURNAL_COINS + CARE_COINS}개까지 모아요.</p>
-        <p>한 줄을 쓰지 않아도 돌보기로 진화할 수 있지만, 성장이 더 느려져요.</p>
-        <h2>친구는 내가 골라요</h2>
-        <p>{PET_ROUTE_XP} XP가 되면 고양이·강아지·토끼·여우·용 중 친구를 골라요. 고른 친구는 XP가 쌓이면 4단계까지 자라요. 기분이나 돌보기로 친구가 바뀌지는 않아요.</p>
-        <p>마지막 모습까지 키우면 새 알을 만날 수 있어요. 지금까지 모은 모습은 도감에 남아요.</p>
+        <p>기록 +{ENTRY_XP} XP · 돌보기(하루 1회) +{CARE_XP} XP = <strong>하루 최대 {DAILY_MAX_XP} XP</strong></p>
+        <p>{PET_ROUTE_XP} XP에 고양이·강아지·토끼·여우·용 중 친구를 골라요.</p>
+        <p>마지막 모습까지 키우면 새 알을 만날 수 있어요.</p>
       </article>
     </section>
   );

@@ -19,7 +19,7 @@ export function Archive({ s, date }) {
   return (
     <section className="archive">
       <h1>기록 모아보기</h1>
-      <div className="calendar-card">
+      <section className="calendar-card" aria-label="기분 달력">
         <div className="month">
           <button aria-label="이전 달" onClick={() => move(-1)}>
             ‹
@@ -40,6 +40,7 @@ export function Archive({ s, date }) {
               <button
                 data-mood={s.days[d]?.memo ? s.days[d].mood : undefined}
                 aria-pressed={d === selected}
+                aria-current={d === date ? 'date' : undefined}
                 aria-label={d + ' ' + ((s.days[d]?.memo && moods[s.days[d].mood]) || '기록 없음')}
                 key={d}
                 onClick={() => select(d)}
@@ -52,15 +53,18 @@ export function Archive({ s, date }) {
             ),
           )}
         </div>
-      </div>
-      <article className="paper">
+      </section>
+      <article className="paper" aria-label="선택한 날의 기록">
         <time dateTime={selected}>{selected}</time>
-        <h2>{row?.memo ? moods[row.mood] : '기록 없는 날'}</h2>
+        <h2>{row?.memo && <Glyph id={row.mood} size={23} />}{row?.memo ? moods[row.mood] : '기록 없는 날'}</h2>
         {row?.memo && <p>{row.memo}</p>}
         <small>돌봄 · {row?.care.map((k) => actions[k]).join(' · ') || '없음'}</small>
       </article>
       <section className="journal-timeline-list">
-        <h2>최근 기록</h2>
+        <div className="archive-ledger-title">
+          <h2>최근 기록</h2>
+          {recent.length > 0 && <small>{recent.length}개</small>}
+        </div>
         {recent.length === 0 ? (
           <p className="timeline-empty">저장한 한 줄이 여기에 모여요.</p>
         ) : (
@@ -68,6 +72,7 @@ export function Archive({ s, date }) {
             <button
               className="timeline"
               key={d}
+              aria-current={d === selected ? 'true' : undefined}
               onClick={() => {
                 setMonth(monthStart(d));
                 select(d);
@@ -77,7 +82,7 @@ export function Archive({ s, date }) {
               <span className="timeline-face"><Glyph id={s.days[d].mood} /></span>
               <span className="timeline-entry">
                 <small>
-                  {d} · {moods[s.days[d].mood]}
+                  <time dateTime={d}>{d}</time> · {moods[s.days[d].mood]}
                 </small>
                 <span>{s.days[d].memo}</span>
               </span>

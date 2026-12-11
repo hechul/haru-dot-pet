@@ -12,14 +12,19 @@ function DecorChoice({ name, artwork, active, owned, price, onApply, onShop }) {
         <button type="button" className="decor-choice-card" aria-label={name} aria-pressed={active} onClick={onApply}>
           {artwork}
           <strong>{name}</strong>
-          <small aria-hidden="true">{active ? '✓ 적용 중' : '선택하기'}</small>
+          <small aria-hidden="true" className="decor-action">
+            {active && <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3.2 3.2L13 4.6" /></svg>}
+            {active ? '적용 중' : '선택하기'}
+          </small>
         </button>
       ) : (
         <div className="decor-choice-card locked">
           {artwork}
-          <strong>{name}</strong>
-          <small>별조각 {price}개</small>
-          <button type="button" className="decor-shop-link" aria-label={name + ' 상점에서 보기'} onClick={onShop}>상점에서 보기</button>
+          <div className="decor-choice-info">
+            <strong>{name}</strong>
+            <small>별조각 {price}개</small>
+          </div>
+          <button type="button" className="decor-shop-link" aria-label={name + ' 상점에서 보기'} onClick={onShop}>상점에서 보기 <span aria-hidden="true">›</span></button>
         </div>
       )}
     </li>
