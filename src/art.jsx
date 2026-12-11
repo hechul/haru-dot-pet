@@ -50,23 +50,31 @@ function imageFor(id) {
     image.src = '/art/diary/' + name;
     images.set(name, image);
   }
-  const img = images.get(name);
-  return img.complete && img.naturalWidth ? img : null;
+  return images.get(name);
 }
 export function Scene({ form, mood, stats, reaction, portrait = false }) {
   const canvas = useRef(null);
   useEffect(() => {
     const ctx = canvas.current.getContext('2d');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const bg = document.createElement('canvas');
-    bg.width = 96;
-    bg.height = 64;
-    Pixel.roomSurface(['rug']).paint(bg.getContext('2d'), 0, 0, 1);
+    const roomImage = portrait ? null : imageFor('room');
+    const petImage = imageFor(form);
+    let fallbackRoom;
+    function roomBackground() {
+      if (roomImage?.naturalWidth) return roomImage;
+      if (!fallbackRoom) {
+        fallbackRoom = document.createElement('canvas');
+        fallbackRoom.width = 96;
+        fallbackRoom.height = 64;
+        Pixel.roomSurface(['rug']).paint(fallbackRoom.getContext('2d'), 0, 0, 1);
+      }
+      return fallbackRoom;
+    }
     const since = performance.now();
     let lastPaint = -Infinity;
     let frame;
     function paint(now) {
-      if (now - lastPaint < 100) {
+      if ((roomImage && !roomImage.complete) || (petImage && !petImage.complete) || now - lastPaint < 100) {
         frame = requestAnimationFrame(paint);
         return;
       }
@@ -77,15 +85,21 @@ export function Scene({ form, mood, stats, reaction, portrait = false }) {
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       if (!portrait) {
-        ctx.drawImage(imageFor('room') || bg, 0, 0, 192, 144);
-        ctx.fillStyle =
-          { happy: '#ffcb551c', soso: '#819e751f', tired: '#5a589a35', angry: '#859eb43d' }[mood] ||
-          '#ffd89916';
-        ctx.fillRect(0, 0, 192, 144);
+        ctx.drawImage(roomBackground(), 0, 0, 192, 144);
+        const moodLight = { happy: '#ffcb5529', soso: '#819e7529', tired: '#5a589a35', angry: '#859eb43d' }[
+          mood
+        ];
+        if (moodLight) {
+          const light = ctx.createLinearGradient(0, 72, 0, 144);
+          light.addColorStop(0, 'transparent');
+          light.addColorStop(1, moodLight);
+          ctx.fillStyle = light;
+          ctx.fillRect(0, 72, 192, 72);
+        }
         for (const [key, x, y] of [
           ['postcard', 24, 65],
           ['jar', 147, 103],
-          ['photo', 46, 54],
+          ['photo', 151, 42],
         ]) {
           if (!stats[key]) continue;
           glyphs[key].forEach((row, dy) =>
@@ -98,15 +112,15 @@ export function Scene({ form, mood, stats, reaction, portrait = false }) {
           );
         }
         ctx.fillStyle = '#704d393d';
-        for (let dy = 0; dy < 6; dy++) {
-          const inset = [8, 3, 0, 0, 3, 8][dy];
-          ctx.fillRect(84 + inset + dy, 120 + dy, 41 - inset * 2, 1);
-        }
+        const shadowWidth = form === 'egg' ? 26 : form === 'blob' ? 32 : 42;
+        const shadowLeft = 99 - Math.floor(shadowWidth / 2);
+        [7, 3, 0, 0, 3, 7].forEach((inset, row) => {
+          ctx.fillRect(shadowLeft + inset + row, 124 + row, shadowWidth - inset * 2, 1);
+        });
       }
-      const x = portrait ? 0 : 64,
-        y = portrait ? 0 : 59 - bob - (active && t ? 2 : 0);
-      const pet = imageFor(form);
-      if (pet) ctx.drawImage(pet, x, y, 64, 64);
+      const x = portrait ? 0 : 64;
+      const y = portrait ? 0 : 70 - (active && t ? 2 : 0);
+      if (petImage?.naturalWidth) ctx.drawImage(petImage, x, y - bob, 64, 64);
       else
         Pixel.petSprite(form, {
           eyes: active ? 'happy' : t && t % 3300 < 160 ? 'blink' : mood === 'tired' ? 'sleepy' : 'open',
@@ -114,23 +128,24 @@ export function Scene({ form, mood, stats, reaction, portrait = false }) {
           ear: bob,
           pat: active,
           bob,
-        }).paint(ctx, x, y + 3, 1.6);
+        }).paint(ctx, x, portrait ? 3 : y - 7, 1.6);
       if (!portrait && (active || mood)) {
         const face = glyphs[active ? 'pet' : mood];
+        const bubbleX = x + 64;
+        const bubbleY = y + 8;
         ctx.fillStyle = '#fff5d9';
-        ctx.fillRect(x + 47, y + 8, 14, 12);
-        ctx.fillRect(x + 49, y + 20, 3, 2);
+        ctx.fillRect(bubbleX, bubbleY, 14, 12);
+        ctx.fillRect(bubbleX + 2, bubbleY + 12, 3, 2);
         face.forEach((row, dy) =>
           Array.from(row).forEach((v, dx) => {
             if (v !== '0') {
               ctx.fillStyle = v === '2' ? '#644735' : active ? '#de967d' : tones[mood];
-              ctx.fillRect(x + 50 + dx, y + 11 + dy, 1, 1);
+              ctx.fillRect(bubbleX + 3 + dx, bubbleY + 3 + dy, 1, 1);
             }
           }),
         );
       }
-      if (!portrait || (__DIARY_ART__.includes((form === 'blob' ? 'baby' : form) + '.png') && !pet))
-        frame = requestAnimationFrame(paint);
+      if (!portrait) frame = requestAnimationFrame(paint);
     }
     frame = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(frame);

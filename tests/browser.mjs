@@ -68,6 +68,16 @@ try {
         if (!allowShare) throw Error('share unavailable');
       });
       await page.addInitScript(() => {
+        const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+          drawImage.call(this, source, ...args);
+          if (source instanceof HTMLImageElement) {
+            const name = new URL(source.src).pathname.split('/').at(-1);
+            const layer = name === 'room.png' ? 'roomAsset' : 'petAsset';
+            this.canvas.dataset[layer] = name;
+            this.canvas.dataset.nearest = String(!this.imageSmoothingEnabled);
+          }
+        };
         Object.defineProperty(navigator, 'clipboard', {
           value: {
             async writeText(text) {
@@ -113,7 +123,26 @@ try {
           '/art/diary/' + id + '.png',
         );
       }
-      await screenshot('01-today');
+      if (process.env.REQUIRE_DIARY_ART === '1') {
+        await page
+          .locator('.scene canvas[data-room-asset="room.png"][data-pet-asset="egg.png"][data-nearest="true"]')
+          .waitFor();
+      }
+      await screenshot('haru-diary-01-home');
+      if (width === 390 && mocked) {
+        const date = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));
+        const history = fresh(date);
+        [
+          ['soso', '창가에서 조용히 차를 마셨다.'],
+          ['tired', '따뜻한 담요를 꺼냈다.'],
+          ['angry', '책을 한 장만 읽고 쉬었다.'],
+        ].forEach(([mood, memo], i) => {
+          history.days[shiftDay(date, -i - 1)] = { mood, memo, rewarded: true, care: [] };
+        });
+        data.set(key, JSON.stringify(history));
+        await page.reload();
+        await ready();
+      }
       await button('기뻐요').click();
       assert.ok(await button('오늘 기록 저장').isDisabled());
       await memo.fill('  ');
@@ -126,7 +155,7 @@ try {
       await memo.evaluate((el) => el.form.requestSubmit());
       assert.ok(await button('오늘 기록 저장').isEnabled());
       await memo.dispatchEvent('compositionend');
-      await screenshot('02-writing');
+      await screenshot('haru-diary-02-entry');
       await button('오늘 기록 저장').click();
       await page.getByText('오늘의 햇살을 한 장 간직할게.').waitFor();
       await button('물 마시기').click();
@@ -149,7 +178,7 @@ try {
       await button(stamp + ' 기뻐요').click();
       assert.equal(await page.locator('.paper p').textContent(), chosen + ' 또 만나자.');
       assert.match(await page.locator('.paper').innerText(), /물 마시기 · 쓰다듬기/);
-      await screenshot('03-calendar');
+      await screenshot('haru-diary-03-calendar');
       await button('이전 달').click();
       await page.getByRole('heading', { name: '기록 없는 날' }).waitFor();
       await button('다음 달').click();
@@ -158,6 +187,11 @@ try {
       await button('오늘의 일기').click();
       await button('도감').click();
       assert.equal(await page.locator('.dex button').count(), 10);
+      if (process.env.REQUIRE_DIARY_ART === '1') {
+        for (const id of releasedArt.slice(1)) {
+          await page.locator('.dex canvas[data-pet-asset="' + id + '.png"][data-nearest="true"]').waitFor();
+        }
+      }
       await page.keyboard.press('Escape');
       assert.equal(await page.getByRole('dialog').count(), 0);
       await button('설정').click();
@@ -192,7 +226,13 @@ try {
         await button('쉬기').click();
         await page.getByRole('dialog', { name: '조금 더 자랐어요' }).waitFor();
         await settle();
-        await screenshot('04-evolution');
+        if (process.env.REQUIRE_DIARY_ART === '1') {
+          await page.locator('.evolve canvas[data-pet-asset="baby.png"][data-nearest="true"]').waitFor();
+        }
+        await page.locator('.evolve').evaluate(async (el) => {
+          await Promise.all(el.getAnimations().map((animation) => animation.finished));
+        });
+        await screenshot('haru-diary-04-evolution');
         assert.equal(state().form, 'blob');
         await page.keyboard.press('Escape');
         await button('도감').click();
@@ -227,6 +267,24 @@ try {
         await button('쉬기').click();
         await page.getByText('기기 저장을 확인할 수 없어요.', { exact: false }).waitFor();
         assert.equal(data.get(key), '{unreadable');
+        if (width === 390 && process.env.SCENE_REVIEW_DIR && process.env.REQUIRE_DIARY_ART === '1') {
+          await mkdir(process.env.SCENE_REVIEW_DIR, { recursive: true });
+          const collection = fresh(stamp);
+          const allPets = releasedArt.slice(1);
+          collection.unlocked = allPets.map((id) => (id === 'baby' ? 'blob' : id));
+          data.set(key, JSON.stringify(collection));
+          await page.reload();
+          await ready();
+          for (const id of allPets) {
+            await button('도감').click();
+            const portrait = page.locator('.dex canvas[data-pet-asset="' + id + '.png"]');
+            await portrait.locator('..').click();
+            const evolution = page.getByRole('dialog', { name: '조금 더 자랐어요' });
+            if (id !== 'egg') await evolution.getByRole('button', { name: '닫기' }).click();
+            await scene.locator('xpath=self::canvas[@data-pet-asset="' + id + '.png"]').waitFor();
+            await scene.screenshot({ path: join(process.env.SCENE_REVIEW_DIR, id + '.png') });
+          }
+        }
       }
       await noOverflow();
       assert.deepEqual(issues, []);
