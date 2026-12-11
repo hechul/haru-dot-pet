@@ -51,6 +51,7 @@ export function fresh(date = today()) {
     v: STATE_VERSION,
     name: '몽글이',
     runXp: 0,
+    totalXp: 0,
     runStages: [],
     generation: 1,
     start: date,
@@ -115,6 +116,7 @@ function recordEligibleStages(s) {
 }
 
 function gain(s, xp) {
+  s.totalXp = Math.max(s.totalXp, s.runXp) + xp;
   s.runXp += xp;
   recordEligibleStages(s);
 }
@@ -236,12 +238,19 @@ export function restoreSnapshot(raw) {
   const d = JSON.parse(raw);
   if (!Number.isInteger(d?.v) || d.v < 1 || d.v > STATE_VERSION || !validDate(d.doneDate))
     throw Error('Invalid saved progress');
-  const runXp = d.v === STATE_VERSION ? d.runXp : d.xp;
-  if (!Number.isFinite(runXp) || runXp < 0) throw Error('Invalid saved progress');
-  if (d.v === STATE_VERSION) validateRunSnapshot(d);
+  const legacyRun = d.v < STATE_VERSION;
+  const runXp = legacyRun ? d.xp : d.runXp;
+  const hasTotal = !legacyRun && Object.hasOwn(d, 'totalXp');
+  const storedTotal = hasTotal ? d.totalXp : runXp;
+  if (!Number.isFinite(runXp) || runXp < 0 || !Number.isFinite(storedTotal) || storedTotal < 0)
+    throw Error('Invalid saved progress');
+  if (!legacyRun) validateRunSnapshot(d);
+  // Earlier eggs did not record a lifetime counter. Only count XP we still know.
+  const totalXp = Math.max(runXp, storedTotal);
   const s = fresh(d.doneDate);
   Object.assign(s, {
     runXp,
+    totalXp,
     name: typeof d.name === 'string' && d.name.trim() ? d.name.slice(0, 8) : s.name,
     start: validDate(d.start) ? d.start : s.start,
     route: allowedRoutes.has(d.route) ? d.route : null,
@@ -278,13 +287,12 @@ export function restoreSnapshot(raw) {
   }
   restoreEconomy(s, d, validDate);
   restoreThemes(s, d);
-  const upgraded = d.v < STATE_VERSION;
-  if (upgraded) {
+  if (legacyRun) {
     if (d.v < 5) reconcileHistoricalGrowth(s);
     migrateToRuns(s);
   } else {
     s.generation = d.generation;
     s.runStages = [...d.runStages];
   }
-  return { state: s, upgraded };
+  return { state: s, upgraded: legacyRun || !hasTotal || totalXp !== storedTotal };
 }

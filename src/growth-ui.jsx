@@ -8,6 +8,13 @@ import { CARE_COINS, COIN_NAME, JOURNAL_COINS } from './economy.js';
 import { ITEMS } from './shop-catalog.js';
 import './growth-polish.css';
 
+const xpFormatter = new Intl.NumberFormat('ko-KR');
+const formatXp = (xp) => xpFormatter.format(xp);
+
+function LifetimeXp({ s }) {
+  return <p className="growth-total">총 누적 <strong>{formatXp(s.totalXp)} XP</strong></p>;
+}
+
 function GrowthMeter({ percent, xpText }) {
   return (
     <>
@@ -49,7 +56,7 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
   const hatching = !s.runStages.includes('blob');
   const complete = canStartNewRun(s);
   const friends = completedRoutes(s).length;
-  const xpText = s.runXp + (next.targetXp === null ? '' : ' / ' + next.targetXp) + ' XP';
+  const xpText = formatXp(s.runXp) + (next.targetXp === null ? '' : ' / ' + next.targetXp) + ' XP';
   return (
     <section className="growth" aria-label="내 펫 성장">
       <header className="growth-heading">
@@ -64,6 +71,7 @@ export function GrowthCard({ s, date, onGuide, onRoute, onPreview, onNewRun }) {
           {s.generation === 1 ? '첫 번째 알' : s.generation + '번째 알'} · 함께한 친구 {friends}마리
         </p>
       )}
+      {(complete || s.generation > 1) && <LifetimeXp s={s} />}
       <footer className={canPreview ? 'growth-footer-early' : complete ? 'growth-footer-complete' : undefined}>
         {complete ? <ShopFollowup s={s} /> : remainingXp > 0 && (
           <p className="growth-estimate" title={paceLabel}>
@@ -175,6 +183,7 @@ export function DexGroups({ s, onForm, onNewRun }) {
         <p>키우는 중 · <strong>{forms[currentRunForm(s)].name}</strong></p>
         <Balance coins={s.coins} />
       </div>
+      <LifetimeXp s={s} />
       {canStartNewRun(s) && <button className="dex-new-run" onClick={onNewRun}>새 알 만나기 <span aria-hidden="true">›</span></button>}
       <section className="dex-group dex-foundation" data-route-id="start" aria-labelledby="dex-group-start">
         <h3 id="dex-group-start">처음 만난 모습</h3>

@@ -500,6 +500,7 @@ export function Diary() {
         <Sheet title="새 알 만나기" close={() => open(returnToDex ? 'dex' : '')}>
           <div className="new-run-emblem"><Scene portrait decorative form="egg" /></div>
           <p>도감·일기·별조각·방 테마·소품은 그대로 남고, 새 알부터 다른 친구를 키워 볼 수 있어요.</p>
+          <p className="new-run-total-note">지금까지 쌓은 총 누적 XP는 그대로 남아요.</p>
           <div className="new-run-actions">
             <button className="new-run-cancel" onClick={() => open(returnToDex ? 'dex' : '')}>취소</button>
             <button className="primary" onClick={() => {

@@ -103,10 +103,11 @@ test('v2 diary migrates to v7, including route, forms, streak, care and memo', (
   });
   for (const key of ['coins', 'items', 'placed', 'coinDate', 'coinDays', 'adDate', 'adCount']) delete s[key];
   const r = restore(JSON.stringify(s));
-  for (const key of Object.keys(s).filter(key => !['v', 'form', 'unlocked', 'xp', 'runXp', 'runStages', 'generation'].includes(key))) {
+  for (const key of Object.keys(s).filter(key => !['v', 'form', 'unlocked', 'xp', 'runXp', 'totalXp', 'runStages', 'generation'].includes(key))) {
     assert.deepEqual(r[key], s[key], key);
   }
   assert.equal(r.form, 'cat3');
+  assert.equal(r.totalXp, 350);
   assert.deepEqual(r.runStages, ['blob', 'cat1', 'cat2', 'cat3']);
   assert.deepEqual(r.unlocked, [...s.unlocked, 'cat3']);
   assert.deepEqual([r.v, r.coins, r.items, r.placed], [7, 0, [], {}]);

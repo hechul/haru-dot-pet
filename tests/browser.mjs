@@ -503,7 +503,7 @@ try {
         await button('쉬기').click();
         await page.getByText('기기 저장을 확인할 수 없어요.', { exact: false }).waitFor();
         assert.equal(data.get(key), '{unreadable');
-        const choosing = { ...fresh(stamp), runXp: 46, runStages: ['blob'], form: 'blob', unlocked: ['egg', 'blob'] };
+        const choosing = { ...fresh(stamp), runXp: 46, totalXp: 46, runStages: ['blob'], form: 'blob', unlocked: ['egg', 'blob'] };
         data.set(key, JSON.stringify(choosing));
         await page.reload();
         await ready();
@@ -856,6 +856,48 @@ try {
         assert.equal(state().coins, finished.coins);
         assert.equal(state().theme, finished.theme);
         assert.equal(state().days[stamp].memo, prior.days[stamp].memo);
+        assert.equal(state().totalXp, 240);
+
+        const { totalXp: _counter, ...v7WithoutCounter } = finished;
+        await loadProfile(v7WithoutCounter);
+        await page.locator('.growth .growth-total').getByText('480 XP', { exact:true }).waitFor();
+        assert.equal(state().totalXp, 480);
+
+        const active = {
+          ...finished, runXp: 510, totalXp: 990, generation: 2,
+          days: { ...finished.days, [stamp]: { memo: '', mood: null, rewarded: false, care: [] } },
+          coinDays: {},
+        };
+        await loadProfile(active);
+        await currentView('510 XP');
+        const totalCard = page.locator('.growth .growth-total');
+        await totalCard.getByText('990 XP', { exact:true }).waitFor();
+        await button('기뻐요').click();
+        await memo.fill('오늘도 같이 자랐어요.');
+        await button('오늘 기록 저장').click();
+        await currentView('520 XP');
+        await totalCard.getByText('1,000 XP', { exact:true }).waitFor();
+        assert.equal(await hatchUi.count(), 0);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await button('물 마시기').click();
+        await currentView('524 XP');
+        await totalCard.getByText('1,004 XP', { exact:true }).waitFor();
+        assert.deepEqual([state().runXp, state().totalXp], [524, 1004]);
+        assert.equal(await page.getByRole('progressbar', { name:'성장 진행률' }).count(), 0);
+        assert.equal(await hatchUi.count(), 0);
+        assert.equal(await page.locator('.care-panel .care .care-not-chosen[aria-disabled="true"]').count(), 3);
+        await noOverflow();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settle();
+        await screenshot('haru-mongle-lifetime-xp-390');
+        await button('도감').click();
+        await dex.locator('.growth-total').getByText('1,004 XP', { exact:true }).waitFor();
+        await dex.getByRole('button', { name:'새 알 만나기' }).click();
+        await confirmation.getByText('지금까지 쌓은 총 누적 XP는 그대로 남아요.', { exact:true }).waitFor();
+        await confirmation.getByRole('button', { name:'새 알 만나기' }).click();
+        await currentView('0 / 15 XP');
+        await totalCard.getByText('1,004 XP', { exact:true }).waitFor();
+        assert.deepEqual([state().runXp, state().totalXp, state().generation], [0, 1004, 3]);
       }
       async function testShopAndAds() {
         const stamp = await page.evaluate(() => new Date().toLocaleDateString('sv-SE'));

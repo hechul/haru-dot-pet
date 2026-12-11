@@ -205,3 +205,22 @@
   border: 1px solid #e2d7c1;
   border-radius: 8px;
 }
+
+.growth .growth-total,
+.dex-groups .growth-total {
+  margin: 4px 0 0;
+  color: #425f46;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.dex-groups .growth-total {
+  margin: 0;
+}
+.growth-total strong {
+  font-variant-numeric: tabular-nums;
+}
+dialog .new-run-total-note {
+  color: #425f46;
+  font-weight: 650;
+  font-size: 13px;
+}
