@@ -20,8 +20,9 @@ import { Archive } from './archive.jsx';
 import { AdShelf, CoinIcon, Shop } from './shop.jsx';
 import { AD_COINS, AD_LIMIT, COIN_NAME, adsUsed, buyItem, toggleItem } from './economy.js';
 import { createRewardAdController } from './reward-ad.js';
+import { resolveAdGroupId } from './ads-config.js';
 
-const adGroupId = import.meta.env.VITE_ADMOB_REWARDED_ID?.trim() || 'ait-ad-test-rewarded-id';
+const adGroupId = resolveAdGroupId(import.meta.env.VITE_ADMOB_REWARDED_ID);
 
 function TodayAds({ s, date, active, onReward }) {
   const [status, transition] = useState('loading');
@@ -38,10 +39,11 @@ function TodayAds({ s, date, active, onReward }) {
 
   useEffect(() => { controller.setCapped(capped); }, [controller, capped]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || !adGroupId) return;
     controller.mount();
     return () => controller.unmount();
   }, [controller, active]);
+  if (!adGroupId) return null; // No live placement configured: no shelf, no fake ad.
   return <AdShelf s={s} state={status} used={used} show={controller.show} />;
 }
 

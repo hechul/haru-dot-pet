@@ -28,6 +28,14 @@ CHROMIUM=/path/to/chromium REQUIRE_DIARY_ART=1 REVIEW_DIR=/tmp/haru-review npm r
 
 390×844 캡처: `haru-shop-list-390.png`, `haru-shop-room-390.png` (화분·러그·가랜드), `haru-shop-ad-390.png` (모의 광고 준비 상태).
 
+## 실 광고 그룹 ID (2026-12-11 카리 추가)
+
+- 콘솔에 리워드 광고 그룹 `방꾸미기_별조각_리워드`(보상 `별조각` 10)를 만들었다. 발급된 광고 그룹 ID는 `src/ads-config.js`의 `LIVE_AD_GROUP_ID` 한 곳에만 둔다.
+- 릴리스 빌드(`npm run build`)는 오버라이드 없이 **항상 `LIVE_AD_GROUP_ID`를 쓴다**. 값이 비어 있으면 광고 선반을 숨기므로 테스트 광고가 배포본에 노출될 수 없다.
+- 개발 서버와 검수 빌드는 `.env.development`의 `VITE_ADMOB_REWARDED_ID=ait-ad-test-rewarded-id`로 테스트 지면만 쓴다. `npm run test:browser`는 `build:test`로 테스트 ID 빌드를 먼저 만든다.
+- 확인: 콘솔에 실 ID를 채운 뒤 `npm test`(ads-config 게이트 포함), `npm run build`, `npm run test:browser`를 다시 돌리고, `dist`에서 실 ID 문자열이 들어갔는지 확인한다.
+- 재검증(카리, Node 24.22.3): `npm test` 42/42, `npm run test:browser` 6/6, 릴리스 `.ait` 229,3xx바이트.
+
 ## 별조각과 저장
 
 기분 + 한 줄을 처음 저장할 때 3개, 물·산책·휴식·쓰다듬기 각 1개, 리워드 인정 시 10개(기기 날짜 기준 1일 최대 3회). 기록과 돌봄만으로 하루 최대 7개, 광고 포함 하루 최대 37개. 보상은 성장 XP에 영향을 주지 않는다.
