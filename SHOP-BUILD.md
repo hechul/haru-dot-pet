@@ -30,7 +30,7 @@ CHROMIUM=/path/to/chromium REQUIRE_DIARY_ART=1 REVIEW_DIR=/tmp/haru-review npm r
 
 ## 실 광고 그룹 ID (2026-12-11 카리 추가)
 
-- 콘솔에 리워드 광고 그룹 `방꾸미기_별조각_리워드`(보상 `별조각` 10)를 만들었다. 발급된 광고 그룹 ID는 `src/ads-config.js`의 `LIVE_AD_GROUP_ID` 한 곳에만 둔다.
+- 콘솔에 리워드 광고 그룹 `방꾸미기_별조각_리워드`(보상 `별조각` 10)를 만들었고, 2026-12-11 15:59 구글 반영이 끝나 광고 그룹 ID `ait.v2.live.d242d1cccc484b7e`가 발급됐다. 이 값은 `src/ads-config.js`의 `LIVE_AD_GROUP_ID` 한 곳에만 둔다.
 - 릴리스 빌드(`npm run build`)는 오버라이드 없이 **항상 `LIVE_AD_GROUP_ID`를 쓴다**. 값이 비어 있으면 광고 선반을 숨기므로 테스트 광고가 배포본에 노출될 수 없다.
 - 개발 서버와 검수 빌드는 `.env.development`의 `VITE_ADMOB_REWARDED_ID=ait-ad-test-rewarded-id`로 테스트 지면만 쓴다. `npm run test:browser`는 `build:test`로 테스트 ID 빌드를 먼저 만든다.
 - 확인: 콘솔에 실 ID를 채운 뒤 `npm test`(ads-config 게이트 포함), `npm run build`, `npm run test:browser`를 다시 돌리고, `dist`에서 실 ID 문자열이 들어갔는지 확인한다.

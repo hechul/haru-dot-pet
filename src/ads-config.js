@@ -7,7 +7,7 @@
 // no override and ships LIVE_AD_GROUP_ID; while that is empty the shelf stays
 // hidden, so a release can never show a test ad.
 export const TEST_AD_GROUP_ID = 'ait-ad-test-rewarded-id';
-export const LIVE_AD_GROUP_ID = '';
+export const LIVE_AD_GROUP_ID = 'ait.v2.live.d242d1cccc484b7e';
 
 export function resolveAdGroupId(override, live = LIVE_AD_GROUP_ID) {
   const value = typeof override === 'string' ? override.trim() : '';
