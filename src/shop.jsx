@@ -3,6 +3,7 @@ import { AD_COINS, AD_LIMIT, CARE_COINS, COIN_NAME, JOURNAL_COINS } from './econ
 import { ITEMS, SLOTS } from './shop-catalog.js';
 import { ROOM_THEMES } from './room-themes.js';
 import { ItemIcon } from './shop-art.jsx';
+import './shop-ui.css';
 
 const coinGlyph = ['0001000', '0012100', '0012100', '1123211', '0123210', '0102010', '0001000'];
 const coinColors = { 1: '#94653d', 2: '#efbb68', 3: '#fff0c3' };
@@ -19,7 +20,7 @@ export function CoinIcon({ size = 22 }) {
 export function Balance({ coins }) {
   return (
     <span className="coin-balance" aria-label={'내 ' + COIN_NAME + ' ' + coins.toLocaleString('ko-KR') + '개'}>
-      <CoinIcon size={16} /> {COIN_NAME} <b>{coins.toLocaleString('ko-KR')}</b>
+      <CoinIcon size={16} /><span>{COIN_NAME}</span><b>{coins.toLocaleString('ko-KR')}</b>
     </span>
   );
 }
@@ -35,15 +36,17 @@ function ShopCard({ product, type, owns, applied, coins, onSelect, onApply }) {
   return (
     <li className={'shop-item' + (isTheme ? ' shop-theme-item' : '')} id={'shop-' + type + '-' + product.id}
       data-item={isTheme ? undefined : product.id} data-theme={isTheme ? product.id : undefined} tabIndex={-1}>
-      {isTheme
-        ? <ThemeThumbnail theme={product} />
-        : <div className={'shop-icon' + (applied ? ' in-room' : '')}><ItemIcon item={product} /></div>}
+      <div className="shop-artwork">
+        {isTheme
+          ? <ThemeThumbnail theme={product} />
+          : <div className={'shop-icon' + (applied ? ' in-room' : '')}><ItemIcon item={product} /></div>}
+      </div>
       <h3>{product.name}</h3>
       <p>{product.description}</p>
       <div className="shop-controls">
         {owns ? (
           <>
-            <span className="shop-owned">{(product.price === 0 ? '기본' : '보유') + (applied ? ' · 적용 중' : '')}</span>
+            <span className={'shop-owned' + (applied ? ' is-applied' : '')}>{(product.price === 0 ? '기본' : '보유') + (applied ? ' · 적용 중' : '')}</span>
             <button type="button" aria-label={product.name + (isTheme ? ' 적용하기' : ' 방에 두기')}
               aria-pressed={applied} disabled={isTheme && applied} onClick={onApply}>
               {isTheme ? (applied ? '적용 중' : '적용하기') : (applied ? '방에서 빼기' : '방에 두기')}
@@ -74,7 +77,7 @@ export function Shop({ s, jumpTo, onSelect, onToggle, onTheme, status }) {
   return (
     <section className="shop" aria-labelledby="shop-title">
       <div className="shop-intro">
-        <div className="shop-kicker"><CoinIcon size={16} /> 다락방 잡화점</div>
+        <div className="shop-kicker"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10v10h16V10M3 7l2-4h14l2 4v2a3 3 0 0 1-4.5 2.5A3 3 0 0 1 12 11a3 3 0 0 1-4.5.5A3 3 0 0 1 3 9zM9 20v-5h6v5"/></svg>다락방 잡화점</div>
         <h1 id="shop-title">방 꾸미기 상점</h1>
         <p>기록하면 {COIN_NAME}, {COIN_NAME}으로 방 꾸미기</p>
       </div>

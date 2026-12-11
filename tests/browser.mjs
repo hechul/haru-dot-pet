@@ -248,8 +248,12 @@ try {
       assert.equal(ms, width === 320 ? '0s' : '0.3s');
       assert.equal(await page.locator('.growth-xp').innerText(), '0 / 15 XP');
       await assertFirstScreen();
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '설정');
+      assert.equal(await button('설정').evaluate((el) => getComputedStyle(el).outlineStyle), 'solid');
+      await button('설정').evaluate((el) => el.blur());
       await assertBottomTabs('.today > :last-child');
-      if (width === 390) {
+      if (width === 320 || width === 390) {
         await page.setViewportSize({ width, height: 720 });
         await assertFirstScreen();
         await page.setViewportSize({ width, height: 844 });
@@ -273,6 +277,7 @@ try {
       assert.equal(await blankScene.getAttribute('data-room-items'), '');
       assert.equal(await blankScene.getAttribute('data-room-theme'), DEFAULT_THEME);
       await screenshot('haru-theme-empty-390');
+      await screenshot('haru-mongle-ui-01-today-390');
       const preview = button('45 XP에 새 친구 만나기');
       const previewLines = await preview.evaluate((el) => {
         const text = document.createRange();
@@ -390,6 +395,14 @@ try {
       await button(stamp + ' 기뻐요').click();
       assert.equal(await page.locator('.paper p').textContent(), chosen + ' 또 만나자.');
       assert.match(await page.locator('.paper').innerText(), /물 마시기/);
+      if (width === 390 && mocked && process.env.REVIEW_DIR) {
+        await page.locator('.app-toast.is-visible').waitFor({ state:'hidden' });
+        await page.locator('.paper').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await settle();
+        await screenshot('haru-mongle-ui-02-journal-timeline-390');
+      }
+      const dateCell = await page.locator('.calendar button').first().boundingBox();
+      assert.ok(dateCell.width >= 44 && dateCell.height >= 44, 'each calendar date has a 44px target');
       await button('이전 달').click();
       await page.getByRole('heading', { name: '기록 없는 날' }).waitFor();
       await button('다음 달').click();
@@ -630,6 +643,11 @@ try {
         await growth.getByRole('button', { name: '성장 가이드' }).click();
         const guide = page.getByRole('heading', { name: '성장 가이드', exact: true });
         await guide.waitFor();
+        if (width === 390 && process.env.REVIEW_DIR) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await settle();
+          await screenshot('haru-mongle-ui-05-growth-guide-390');
+        }
         const table = page.getByRole('table', { name: '전체 성장 단계' });
         assert.equal(await table.locator('tbody tr').count(), 7);
         assert.deepEqual(await table.locator('tbody tr td:nth-child(2)').allTextContents(),
@@ -688,6 +706,7 @@ try {
         assert.equal(await dex.locator('details[open]').count(), 1);
         assert.match(await dex.locator('.dex-count').innerText(), /4\s*\/\s*22/);
         await screenshot('haru-polish-dex-390');
+        await screenshot('haru-mongle-ui-06-dex-390');
         await page.keyboard.press('Escape');
 
 
@@ -933,6 +952,9 @@ try {
 
         const themeShelf = page.getByRole('region', {name: '방 테마'});
         if (width === 390 && process.env.REVIEW_DIR) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await settle();
+          await screenshot('haru-mongle-ui-04-shop-390');
           await themeShelf.evaluate((el) => el.scrollIntoView({block:'center'}));
           await settle();
           await screenshot('haru-theme-shop-390');
@@ -980,6 +1002,7 @@ try {
         assert.equal(await pot.getAttribute('aria-pressed'), 'true');
         assert.equal(await empty.getAttribute('aria-pressed'), 'false');
         await screenshot('haru-theme-decor-390');
+        await screenshot('haru-mongle-ui-03-decor-390');
         await cactus.click();
         assert.equal(await cactus.getAttribute('aria-pressed'), 'true');
         assert.equal(await pot.getAttribute('aria-pressed'), 'false');

@@ -16,12 +16,13 @@ import {
 } from './state.js';
 import { Storage, sharePet } from './toss';
 import { createStore } from './storage.js';
-import { Glyph, Scene } from './art.jsx';
+import { Scene } from './art.jsx';
+import { UiIcon } from './ui-icon.jsx';
 import { Archive } from './archive.jsx';
 import { ROUTES } from './growth.js';
 import { PET_ROUTE_XP, PET_STAGE_XP } from './pixel.js';
 import { DexGroups, GrowthCard, GrowthGuide } from './growth-ui.jsx';
-import { CoinIcon, Shop } from './shop.jsx';
+import { Balance, CoinIcon, Shop } from './shop.jsx';
 import { AD_COINS, COIN_NAME, JOURNAL_COINS, applyTheme, buyItem, buyTheme, chooseRoomItem, toggleItem } from './economy.js';
 import { TodayAds } from './ads-shelf.jsx';
 import { RoomDecor } from './decorate-ui.jsx';
@@ -55,8 +56,8 @@ function Sheet({ title, close, children, className }) {
       <section>
         <header>
           <h2 id="sheet-title">{title}</h2>
-          <button aria-label="닫기" onClick={close}>
-            닫기
+          <button className="sheet-close" aria-label="닫기" onClick={close}>
+            <UiIcon name="close" size={20} />
           </button>
         </header>
         {children}
@@ -294,25 +295,28 @@ export function Diary() {
   return (
     <main>
       <header className="mast">
-        <strong>
-          <Glyph id="book" />
-          하루몽글
+        <strong className="brand">
+          <span className="brand-mark"><UiIcon name="pet" size={21} /></span>
+          <span>하루몽글</span>
         </strong>
-        <button aria-label="설정" onClick={() => { setNameStatus(''); open('settings'); }}>
-          <Glyph id="settings" />
-        </button>
+        <div className="mast-actions">
+          <Balance coins={s.coins} />
+          <button className="icon-button" aria-label="설정" onClick={() => { setNameStatus(''); open('settings'); }}>
+            <UiIcon name="settings" size={22} />
+          </button>
+        </div>
       </header>
       <nav className="bottom-tabs" aria-label="하루몽글 메뉴">
         <button aria-label="오늘의 일기" aria-current={tab === 'today' ? 'page' : undefined} onClick={() => changeTab('today')}>
-          <Glyph id="pen" size={20} />
+          <UiIcon name="pen" size={21} />
           오늘
         </button>
         <button aria-label="기록 모아보기" aria-current={tab === 'archive' ? 'page' : undefined} onClick={() => changeTab('archive')}>
-          <Glyph id="calendar" size={20} />
+          <UiIcon name="calendar" size={21} />
           모아보기
         </button>
         <button aria-current={tab === 'shop' ? 'page' : undefined} onClick={() => changeTab('shop')}>
-          <Glyph id="shop" size={20} />
+          <UiIcon name="shop" size={21} />
           상점
         </button>
       </nav>
@@ -348,8 +352,8 @@ export function Diary() {
               <p className="room-meta"><span>{forms[s.form].name}</span> · 연속 기록 {stats.streak}일</p>
             </div>
             <div className="room-tools">
-              <button className="room-dex" onClick={() => open('dex')}><Glyph id="book" size={16} /> 도감</button>
-              <button className="room-dex" onClick={() => { setDecorStatus(''); open('decorate'); }}><Glyph id="shop" size={16} /> 꾸미기</button>
+              <button className="room-dex" onClick={() => open('dex')}><UiIcon name="book" size={17} /> 도감</button>
+              <button className="room-dex" onClick={() => { setDecorStatus(''); open('decorate'); }}><UiIcon name="decor" size={17} /> 꾸미기</button>
             </div>
           </header>
           <div className="room-scene">
@@ -381,7 +385,7 @@ export function Diary() {
                   className={done ? 'care-done' : blocked ? 'care-not-chosen' : undefined}
                   onClick={(event) => { if (!blocked) runCare(id, event.currentTarget); }}
                 >
-                  <span className="care-icon"><Glyph id={id} size={20} />{done && <span aria-hidden="true" className="care-check">✓</span>}</span>
+                  <span className="care-icon"><UiIcon name={id} size={21} />{done && <span aria-hidden="true" className="care-check">✓</span>}</span>
                   <span>{label}</span>
                 </button>
               );
@@ -452,7 +456,7 @@ export function Diary() {
         </Sheet>
       )}
       {modal === 'settings' && (
-        <Sheet title="설정" close={() => open('')}>
+        <Sheet title="설정" close={() => open('')} className="settings-sheet">
           <label>
             펫 이름
             <input
@@ -488,11 +492,11 @@ export function Diary() {
             <span className="switch-track" aria-hidden="true" />
           </button>
           <p className="sheet-save-status" role="status">{nameStatus}</p>
-          <button onClick={share}>펫 소식 공유</button>
+          <button className="secondary settings-share" onClick={share}>펫 소식 공유</button>
         </Sheet>
       )}
       {modal === 'share' && (
-        <Sheet title="직접 복사하기" close={() => open('')}>
+        <Sheet title="직접 복사하기" close={() => open('')} className="share-sheet">
           <textarea aria-label="공유 문구" readOnly value={shareText} onFocus={(e) => e.target.select()} />
         </Sheet>
       )}

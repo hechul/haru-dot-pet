@@ -43,7 +43,7 @@ export function RoomDecor({ s, preview, onChoose, onTheme, onShop }) {
       </div>
       <div className="decor-locations" role="group" aria-label="꾸밀 위치">
         <button type="button" className="decor-theme-link" aria-pressed={inThemes} onClick={() => setLocation('theme')}>
-          <span>방 테마</span><small>{findTheme(s.theme).name}</small>
+          <span>방 테마</span><small>{findTheme(s.theme).name} <span aria-hidden="true">›</span></small>
         </button>
         <div className="decor-slot-grid">
           {Object.entries(SLOTS).map(([id, { label }]) => (
@@ -61,7 +61,7 @@ export function RoomDecor({ s, preview, onChoose, onTheme, onShop }) {
         </ul>
       ) : (
         <ul className="decor-choice-grid" aria-label={SLOTS[location].label + ' 소품 선택'}>
-          <DecorChoice name="비우기" artwork={<span className="decor-choice-icon empty-icon" aria-hidden="true">—</span>}
+          <DecorChoice name="비우기" artwork={<span className="decor-choice-icon empty-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="8"/><path d="m6.4 17.6 11.2-11.2"/></svg></span>}
             active={!s.placed[location]} owned onApply={() => onChoose(location, null)} />
           {slotItems.map((item) => (
             <DecorChoice key={item.id} name={item.name}

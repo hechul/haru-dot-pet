@@ -1,0 +1,142 @@
+/* The archive has two distinct decisions: switch section, then pick a date. */
+.archive-switch {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-block: var(--gap);
+  border-radius: var(--radius-card);
+  background: var(--surface-soft);
+}
+.archive-switch button {
+  min-height: var(--touch);
+  min-width: 44px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  font-size: var(--body);
+  font-weight: 600;
+  color: var(--muted-on-soft);
+}
+.archive-switch [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-card);
+}
+.archive { display: grid; min-width: 0; gap: var(--gap); color: var(--ink); }
+.archive :is(h1,h2,p) { margin: 0; }
+.archive h1 { font-size: var(--title); font-weight: 700; line-height: 1.3; letter-spacing: -.02em; }
+.archive h2 { font-size: var(--section); font-weight: 600; line-height: 1.4; letter-spacing: -.01em; }
+.archive :is(small,time) {
+  font-size: var(--caption);
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.archive :is(.calendar-card,.paper,.journal-timeline-list) {
+  padding: var(--pad);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.archive .month {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  align-items: center;
+  margin-block-end: 8px;
+  text-align: center;
+}
+.month h2, .calendar button, .paper time { font-variant-numeric: tabular-nums; }
+.month button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  color: var(--muted-on-soft);
+  background: var(--surface-soft);
+  font-size: var(--title);
+  line-height: 1;
+}
+.archive .calendar {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  text-align: center;
+  gap: 0;
+}
+.calendar small { padding-block: 4px 8px; }
+.calendar button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--body);
+  font-weight: 500;
+  line-height: 1;
+}
+.calendar button[data-mood] { background: var(--surface-soft); }
+.calendar button[data-mood] span { transform: translateY(-6px); }
+.calendar button svg { position: absolute; bottom: 4px; }
+.calendar button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 700;
+}
+.archive .paper { display: grid; gap: 5px; }
+.paper p, .timeline-entry span, .timeline-empty {
+  font-size: var(--body);
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.paper p { padding-block: 4px; white-space: pre-wrap; }
+.paper small { padding-block-start: 7px; border-top: 1px solid var(--line); }
+.journal-timeline-list > h2 { margin-block-end: 8px; }
+.timeline-empty { color: var(--muted); }
+.timeline {
+  display: grid;
+  grid-template-columns: 36px minmax(0,1fr) 10px;
+  align-items: center;
+  gap: var(--gap);
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--gap) 0;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+}
+.timeline + .timeline { border-top: 1px solid var(--line); }
+.timeline::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-block-start: 1.5px solid var(--muted);
+  border-inline-end: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+}
+.timeline-face {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+.timeline-entry { display: grid; gap: 3px; min-width: 0; }
+.timeline-entry span { font-weight: 500; }
+/* 7 × 44px needs 308px. On 320px phones, only the calendar edge opens out
+   (6px on either side) rather than compressing/overlapping adjacent targets. */
+@media (max-width: 399px) {
+  .archive .calendar-card {
+    margin-inline: min(0px, calc((100% - 312px) / 2));
+    padding-inline: 2px;
+  }
+  .archive .month { margin-inline: var(--gap); }
+}
