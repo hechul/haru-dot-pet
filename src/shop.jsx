@@ -55,7 +55,9 @@ function ShopCard({ product, type, owns, applied, coins, onSelect, onApply }) {
       </div>
       <div className="shop-controls">
         {owns ? (
-          <button type="button" aria-label={product.name + (isTheme ? ' 적용하기' : ' 방에 두기')}
+          <button type="button" aria-label={product.name + (isTheme
+            ? (applied ? ' 적용 중' : ' 적용하기')
+            : (applied ? ' 방에서 빼기' : ' 방에 두기'))}
             aria-pressed={applied} disabled={isTheme && applied} onClick={onApply}>
             {isTheme ? (applied ? '적용 중' : '적용하기') : (applied ? '방에서 빼기' : '방에 두기')}
           </button>

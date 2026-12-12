@@ -1015,7 +1015,8 @@ try {
           await button('구매 확정').click();
           if (item === alternative) continue;
           await button(item.name + ' 방에 두기').click();
-          assert.equal(await button(item.name + ' 방에 두기').getAttribute('aria-pressed'), 'true');
+          const removed = button(item.name + ' 방에서 빼기');
+          assert.equal(await removed.getAttribute('aria-pressed'), 'true');
         }
         const remaining = fixture.coins - theme.price - purchases.reduce((sum, item) => sum + item.price, 0);
         await button('보유 6').click();
