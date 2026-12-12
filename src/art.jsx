@@ -116,6 +116,14 @@ export function Scene({
     let lastPaint = -Infinity;
     let frame;
     function paint(now) {
+      try {
+        drawFrame(now);
+      } catch {
+        // 한 프레임이 실패해도 다음 프레임을 이어 그려, 캔버스가 이전 펫에 멈춰 있지 않게 한다.
+        if (!portrait) frame = requestAnimationFrame(paint);
+      }
+    }
+    function drawFrame(now) {
       const since = reactionClock.current.since;
       const reactionMotion = reactionFrame(portrait || since === null ? Infinity : now - since, reduced.matches);
       const state = portrait ? null : careClock.current;
@@ -131,7 +139,6 @@ export function Scene({
           : active && !reduced.matches ? 32
             : 100;
       if (
-        (roomImage && !roomImage.complete) ||
         (petImage && !petImage.complete) ||
         (active === wasActive && now - lastPaint < minFrameDelay)
       ) {

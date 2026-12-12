@@ -162,15 +162,21 @@ export function DexGroups({ s, onForm, onNewRun }) {
   const own = dexRoutes.find(({ id }) => id === s.route);
   const ordered = own ? [own, ...dexRoutes.filter(({ id }) => id !== own.id)] : dexRoutes;
   const collected = new Set(s.unlocked.filter((id) => Object.hasOwn(forms, id))).size;
+  const worn = forms[s.form];
+  const growing = forms[currentRunForm(s)];
+  const wornRoute = dexRoutes.find(({ stages }) => stages.includes(s.form));
   return (
     <div className="dex-groups">
       <div className="dex-collection" role="group" aria-label="수집한 모습">
         <span aria-hidden="true">수집한 모습</span><b className="dex-count">{collected}/{dexTotal}</b>
       </div>
       <div className="dex-run-line">
-        <p>키우는 중 · <strong>{forms[currentRunForm(s)].name}</strong></p>
+        <p>지금 모습 · <strong>{worn.name}</strong></p>
         <Balance coins={s.coins} />
       </div>
+      {growing.name !== worn.name && (
+        <p className="dex-growing-line">키우는 중 · <strong>{growing.name}</strong></p>
+      )}
       <LifetimeXp s={s} />
       {canStartNewRun(s) && <button className="dex-new-run" onClick={onNewRun}>새 알 만나기 <span aria-hidden="true">›</span></button>}
       <section className="dex-group dex-foundation" data-route-id="start" aria-labelledby="dex-group-start">
@@ -178,10 +184,11 @@ export function DexGroups({ s, onForm, onNewRun }) {
         <DexTiles s={s} stages={['egg', 'blob']} onForm={onForm} />
       </section>
       {ordered.map(group => (
-        <details className="dex-group dex-accordion" data-route-id={group.id} key={group.id} open={group.id === s.route}>
+        <details className="dex-group dex-accordion" data-route-id={group.id} key={group.id} open={group.id === s.route || group.id === wornRoute?.id}>
           <summary>
             <b>{group.name}</b>
             {group.id === s.route && <small className="dex-my-route">내 친구</small>}
+            {group.id === wornRoute?.id && <small className="dex-worn" aria-label="지금 입은 모습">지금</small>}
             <span className="dex-route-count">{group.stages.filter(id => s.unlocked.includes(id)).length}/4</span>
           </summary>
           <DexTiles s={s} stages={group.stages} onForm={onForm} />

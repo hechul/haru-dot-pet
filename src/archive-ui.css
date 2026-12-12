@@ -78,6 +78,10 @@
   isolation: isolate;
 }
 .calendar button[aria-current='date'] { font-weight: 700; }
+.calendar button[data-mood] { background: var(--mood-bg); }
+/* 기분 색 타일은 어떤 주제에서도 밝은 바탕이라, 글자는 어두운 잉크를 쓴다. */
+.calendar button[data-mood] { color: #3a2a20; }
+.calendar button[data-mood][aria-pressed='true'] { color: #2a1d16; }
 .calendar button[aria-pressed='true'] { color: var(--accent-ink); font-weight: 700; }
 .calendar button[aria-pressed='true']::before {
   content: '';
@@ -88,6 +92,33 @@
   background: var(--accent-soft);
   z-index: -1;
 }
+/* 색이 칠해진 날은 테두리만 남겨 기분 색을 가리지 않는다. */
+.calendar button[data-mood][aria-pressed='true']::before {
+  border-width: 2px;
+  border-color: var(--accent-ink);
+  background: transparent;
+}
+.archive .mood-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 0 10px;
+}
+.mood-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 9px 3px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--mood-bg);
+  color: #3a2a20;
+  font-size: var(--caption);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.mood-summary > span[data-empty] { opacity: .42; }
+.mood-summary b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .calendar button[data-mood] span { transform: translateY(-6px); }
 .calendar button svg { position: absolute; bottom: 4px; }
 .archive .paper {
@@ -97,6 +128,15 @@
   border-block-start: 1px solid var(--line);
   scroll-margin-block-start: var(--pad);
 }
+.paper[data-mood] {
+  margin-block-start: 2px;
+  padding: 16px 16px 18px;
+  border-block-start-color: transparent;
+  border-radius: var(--radius-card);
+  background: var(--mood-bg);
+  color: #3a2a20;
+}
+.paper[data-mood] :is(small, time) { color: #6d5847; }
 .paper time { letter-spacing: .05em; }
 .paper h2 { display: flex; align-items: center; gap: 8px; }
 .paper p, .timeline-entry > span, .timeline-empty {

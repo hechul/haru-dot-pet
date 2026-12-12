@@ -138,3 +138,13 @@ dialog .new-run-total-note { color: var(--ink); font-weight: 600; }
 .dex-accordion[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
 .dex-route-count { margin-left: auto; color: var(--muted); font-size: var(--caption); }
 .dex-my-route { font-size: var(--caption); color: var(--accent-ink); }
+.dex-growing-line { margin: 0; color: var(--muted); font-size: var(--caption); }
+.dex-worn {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--caption);
+  font-weight: 600;
+  white-space: nowrap;
+}

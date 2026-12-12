@@ -66,6 +66,13 @@
   color: var(--accent-ink);
   font-weight: 700;
 }
+/* 고른 기분은 그 감정의 색으로 칠해 어느 마음인지 바로 보이게 한다. */
+.moods button[data-mood][aria-pressed='true'] {
+  border-radius: var(--radius-small);
+  border-block-end-color: #7a5a3f;
+  background: var(--mood-bg);
+  color: #2a1d16;
+}
 .memo { display: grid; gap: 8px; }
 .memo textarea {
   display: block;
@@ -123,6 +130,12 @@
   font-weight: 600;
 }
 .journal-mood { color: var(--ink); }
+.journal-mood[data-mood] {
+  padding: 1px 9px 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--mood-bg);
+  color: #3a2a20;
+}
 .journal-summary-memo {
   margin: 0;
   padding: 4px 0 4px 12px;

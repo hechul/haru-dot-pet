@@ -26,6 +26,12 @@
 }
 
 /* Room palettes travel with the app, including native sheets and the viewport. */
+/* 감정마다 고유한 색. 달력 날짜·기분 칩·날짜별 기록이 모두 이 색을 쓴다. */
+[data-mood='happy'] { --mood-bg: var(--mood-happy-bg, #f8e4bd); }
+[data-mood='soso'] { --mood-bg: var(--mood-soso-bg, #dfe9d6); }
+[data-mood='tired'] { --mood-bg: var(--mood-tired-bg, #e7e0f2); }
+[data-mood='angry'] { --mood-bg: var(--mood-angry-bg, #f8ddd1); }
+
 :root, html[data-theme="sunset"], main[data-theme="sunset"] {
   --page: #fbf0e4;
   --page-tail: #f6e3cf;
@@ -47,6 +53,10 @@
   --danger: #b53b49;
   --danger-ink: #942735;
   --danger-soft: #fbe3e2;
+  --mood-happy-bg: #f8e4bd;
+  --mood-soso-bg: #dfe9d6;
+  --mood-tired-bg: #e7e0f2;
+  --mood-angry-bg: #f8ddd1;
 }
 
 html[data-theme="cream"], main[data-theme="cream"] {
@@ -70,6 +80,10 @@ html[data-theme="cream"], main[data-theme="cream"] {
   --danger: #b43c48;
   --danger-ink: #982d3a;
   --danger-soft: #fae8e5;
+  --mood-happy-bg: #f7e6c5;
+  --mood-soso-bg: #e2e9d9;
+  --mood-tired-bg: #e8e2f1;
+  --mood-angry-bg: #f7ddd2;
 }
 
 html[data-theme="night"], main[data-theme="night"] {
@@ -93,6 +107,10 @@ html[data-theme="night"], main[data-theme="night"] {
   --danger: #ff8b91;
   --danger-ink: #ff9ba4;
   --danger-soft: #3d2737;
+  --mood-happy-bg: rgba(248, 228, 189, .88);
+  --mood-soso-bg: rgba(223, 233, 214, .88);
+  --mood-tired-bg: rgba(231, 224, 242, .88);
+  --mood-angry-bg: rgba(248, 221, 209, .88);
   color-scheme: dark;
 }
 
@@ -117,6 +135,10 @@ html[data-theme="forest"], main[data-theme="forest"] {
   --danger: #ae3a45;
   --danger-ink: #912d38;
   --danger-soft: #f6e6e0;
+  --mood-happy-bg: #f7e5bc;
+  --mood-soso-bg: #dcebd8;
+  --mood-tired-bg: #e6e1f0;
+  --mood-angry-bg: #f6ddd3;
 }
 
 html { color: var(--ink); background: var(--page-tail); }

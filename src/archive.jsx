@@ -3,6 +3,27 @@ import { actions, moods, monthStart, monthDays } from './state.js';
 import { Glyph } from './art.jsx';
 import './archive-ui.css';
 
+// 이번 달에 남긴 기분을 감정 고유 색으로 한눈에 모아 본다.
+function MoodSummary({ days, logs }) {
+  const counts = Object.keys(moods).map((id) => ({
+    id,
+    label: moods[id],
+    count: days.filter((day) => day && logs[day]?.memo && logs[day].mood === id).length,
+  }));
+  if (!counts.some(({ count }) => count > 0)) return null;
+  return (
+    <div className="mood-summary" role="group" aria-label="이번 달 기분 요약">
+      {counts.map(({ id, label, count }) => (
+        <span key={id} data-mood={id} data-empty={count ? undefined : ''} aria-label={label + ' ' + count + '일'}>
+          <Glyph id={id} size={14} />
+          {label}
+          <b>{count}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function Archive({ s, date }) {
   const [month, setMonth] = useState(monthStart(date));
   const [selected, select] = useState(date);
@@ -53,8 +74,9 @@ export function Archive({ s, date }) {
             ),
           )}
         </div>
+        <MoodSummary days={monthDays(month)} logs={s.days} />
       </section>
-      <article className="paper" aria-label="선택한 날의 기록">
+      <article className="paper" aria-label="선택한 날의 기록" data-mood={row?.memo ? row.mood : undefined}>
         <time dateTime={selected}>{selected}</time>
         <h2>{row?.memo && <Glyph id={row.mood} size={23} />}{row?.memo ? moods[row.mood] : '기록 없는 날'}</h2>
         {row?.memo && <p>{row.memo}</p>}

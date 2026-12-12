@@ -848,7 +848,7 @@ try {
         assert.ok(await button('쉬기 완료').isDisabled());
 
         await button('도감').click();
-        await dex.getByText('키우는 중', { exact:false }).waitFor();
+        await dex.getByText('지금 모습', { exact:false }).waitFor();
         await dex.getByText('알', { exact:true }).last().waitFor();
         assert.equal(await dex.locator('.dex-count').innerText(), '6/22');
         await dex.locator('[aria-label="내 별조각 79개"]').waitFor();

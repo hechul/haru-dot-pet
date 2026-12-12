@@ -87,6 +87,7 @@ export function JournalCard({ row, disabled, onSave }) {
               type="button"
               key={id}
               aria-pressed={draft.mood === id}
+              data-mood={id}
               onClick={() => dispatch({ type: 'mood', value: id })}
             >
               <Glyph id={id} size={26} />{label}

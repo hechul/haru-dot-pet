@@ -213,12 +213,15 @@ export function Diary() {
   function update(fn, feedback, { freshDate = false, source = '', trigger } = {}) {
     const state = model.current;
     const stamp = today();
-    if (stamp !== date && !freshDate) {
+    // 모습 바꾸기는 오늘의 기록과 무관하다. 날짜가 넘어간 순간에도 고른 모습을 그대로 적용한다.
+    const dayFree = source === 'appearance';
+    if (stamp !== date && !freshDate && !dayFree) {
       setDate(stamp);
       showToast('날짜가 바뀌었어요. 오늘의 기록을 확인해 주세요.');
       return { applied: false };
     }
     if (freshDate && stamp !== date) setDate(stamp);
+    if (dayFree && stamp !== date) setDate(stamp);
     const before = feedbackSnapshot(state);
     if (fn(state, stamp) === false) return { applied: false };
     const { delta, milestone: event } = feedbackFor(before, state, source);
@@ -570,10 +573,15 @@ export function Diary() {
             onNewRun={() => showNewRun(true)}
             onForm={(id) => {
               open('');
-              update((st) => {
+              const result = update((st) => {
                 if (!st.unlocked.includes(id)) return false;
                 st.form = id;
               }, forms[id].name + ' 모습으로 바꿨어요.', { source: 'appearance' });
+              if (!result.applied) return;
+              // 바꾼 모습을 바로 볼 수 있게 방으로 돌아간다.
+              requestAnimationFrame(() => {
+                document.querySelector('.room')?.scrollIntoView({ block: 'start' });
+              });
             }}
           />
         </Sheet>
